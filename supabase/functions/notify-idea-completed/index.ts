@@ -210,7 +210,10 @@ Deno.serve(async (req) => {
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!
     const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-    const admin = createClient(supabaseUrl, serviceKey)
+    // Idea_flow cutover target exposes app tables/RPCs under schema `work`
+    const admin = createClient(supabaseUrl, serviceKey, {
+      db: { schema: 'work' },
+    })
 
     const { ideaId, actorUserId } = (await req.json()) as NotifyRequest
     if (!ideaId || !actorUserId) {
