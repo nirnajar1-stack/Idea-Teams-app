@@ -16,21 +16,11 @@ function initialsFromName(name: string): string {
 }
 
 export async function fetchUsersFromDb(): Promise<StoredUser[]> {
-  const supabase = getSupabase()
-  const { data, error } = await supabase
-    .from('app_users_public')
-    .select('*')
-    .order('name')
-
-  if (!error && data) {
-    return (data as Omit<AppUserRow, 'password_hash'>[]).map((row) =>
-      userRowToStored({ ...row, password_hash: '' }),
-    )
-  }
-
-  const fallback = await supabase.from('app_users').select('*').order('name')
-  if (fallback.error) throw fallback.error
-  return (fallback.data as AppUserRow[]).map(userRowToStored)
+  const { data, error } = await getSupabase().rpc('list_app_users_public')
+  if (error) throw error
+  return ((data ?? []) as Omit<AppUserRow, 'password_hash'>[])
+    .map((row) => userRowToStored({ ...row, password_hash: '' }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'he'))
 }
 
 function phoneForDb(raw?: string): string | undefined {
