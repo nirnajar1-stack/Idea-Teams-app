@@ -156,7 +156,7 @@ export function subscribeToChat(
       'postgres_changes',
       {
         event: 'INSERT',
-        schema: 'public',
+        schema: 'work',
         table: 'chat_messages',
         filter,
       },
@@ -178,7 +178,7 @@ export function subscribeToAllChatInserts(
       'postgres_changes',
       {
         event: 'INSERT',
-        schema: 'public',
+        schema: 'work',
         table: 'chat_messages',
       },
       (payload) => {
