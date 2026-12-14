@@ -35,11 +35,14 @@ import {
   generateIdeaId,
   containerProgress,
   isActiveIdea,
-  isContainerIdea,
+  isProjectIdea,
   isRootIdea,
+  isTaskParentIdea,
   normalizeIdea,
+  projectTaskStats,
   sortIdeas,
   todayDateKey,
+  WORKFLOW_LABELS,
 } from '../lib/ideaUtils'
 import {
   canViewIdea,
@@ -96,11 +99,27 @@ interface IdeasContextValue {
 
 const IdeasContext = createContext<IdeasContextValue | null>(null)
 
-function syncContainerProgress(all: Idea[], containerId: string): Idea[] {
-  const subs = all.filter((i) => i.parentId === containerId)
+function syncTaskParentProgress(all: Idea[], parentId: string): Idea[] {
+  const parent = all.find((i) => i.id === parentId)
+  const subs = all.filter((i) => i.parentId === parentId)
+  if (parent && isProjectIdea(parent)) {
+    const stats = projectTaskStats(subs)
+    return all.map((i) =>
+      i.id === parentId
+        ? {
+            ...i,
+            progress: stats.percent,
+            progressStep:
+              stats.total === 0
+                ? 'אין משימות עדיין'
+                : `${stats.completed} מתוך ${stats.total} הושלמו`,
+          }
+        : i,
+    )
+  }
   const prog = containerProgress(subs)
   return all.map((i) =>
-    i.id === containerId
+    i.id === parentId
       ? { ...i, progress: prog.percent, progressStep: prog.stepLabel }
       : i,
   )
@@ -324,6 +343,8 @@ export function IdeasProvider({ children }: { children: ReactNode }) {
       const author = authorFieldsFromUser(user)
       const ideaKind = input.parentId ? 'standard' : input.ideaKind ?? 'standard'
       const isContainer = ideaKind === 'container'
+      const workflowStatus = input.workflowStatus ?? 'pending'
+      const assigneeUserIds = input.assigneeUserIds ?? []
 
       const newIdea: Idea = {
         id: generateIdeaId(),
@@ -334,7 +355,7 @@ export function IdeasProvider({ children }: { children: ReactNode }) {
         department: categoryDepartment(input.category),
         ideaSource: input.ideaSource,
         priority: input.priority,
-        workflowStatus: 'pending',
+        workflowStatus,
         createdAt: new Date().toISOString().slice(0, 10),
         targetStartDate: input.targetStartDate,
         sendToMaybeInbox: isContainer ? false : input.sendToMaybeInbox,
@@ -348,9 +369,14 @@ export function IdeasProvider({ children }: { children: ReactNode }) {
             : [],
         goals: [],
         attachments: [],
-        progress: 0,
-        progressStep: isContainer ? 'ממתין לתת-בקשות/רעיונות' : 'שלב 1 מתוך 5',
+        progress: workflowStatus === 'completed' ? 100 : 0,
+        progressStep: isContainer
+          ? 'ממתין לתת-בקשות/רעיונות'
+          : WORKFLOW_LABELS[workflowStatus] ?? 'שלב 1 מתוך 5',
         visibility: resolveVisibilityOnCreate(user, input.visibility),
+        assigneeUserIds,
+        assigneeUserId: assigneeUserIds[0],
+        assigneeGroupIds: [],
       }
 
       if (usingCloud) await insertIdeaToDb(newIdea, user.id)
@@ -366,13 +392,13 @@ export function IdeasProvider({ children }: { children: ReactNode }) {
 
       const next = applyLocalIdeas((prev) => {
         let list = [newIdea, ...prev]
-        if (input.parentId) list = syncContainerProgress(list, input.parentId)
+        if (input.parentId) list = syncTaskParentProgress(list, input.parentId)
         return list
       })
 
       if (usingCloud && input.parentId) {
         const parent = next.find((i) => i.id === input.parentId)
-        if (parent && isContainerIdea(parent)) {
+        if (parent && isTaskParentIdea(parent)) {
           await updateIdeaInDb(
             parent.id,
             {
@@ -444,11 +470,11 @@ export function IdeasProvider({ children }: { children: ReactNode }) {
         let next = prev.map((i) => (i.id === id ? { ...i, ...patch } : i))
         const changed = next.find((i) => i.id === id)
         if (changed?.parentId) {
-          next = syncContainerProgress(next, changed.parentId)
+          next = syncTaskParentProgress(next, changed.parentId)
           const parent = next.find((i) => i.id === changed.parentId)
           if (parent) toSync.push(parent)
-        } else if (changed && isContainerIdea(changed)) {
-          next = syncContainerProgress(next, id)
+        } else if (changed && isTaskParentIdea(changed)) {
+          next = syncTaskParentProgress(next, id)
           const parent = next.find((i) => i.id === id)
           if (parent) toSync.push(parent)
         }
@@ -488,7 +514,7 @@ export function IdeasProvider({ children }: { children: ReactNode }) {
 
       applyLocalIdeas((prev) => {
         const toRemove = new Set<string>([id])
-        if (isContainerIdea(idea)) {
+        if (isTaskParentIdea(idea)) {
           prev.filter((i) => i.parentId === id).forEach((s) => toRemove.add(s.id))
         }
         return prev.filter((i) => !toRemove.has(i.id))

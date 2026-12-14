@@ -13,7 +13,12 @@ import { useAuth } from '../context/AuthContext'
 import { useIdeas } from '../context/IdeasContext'
 import { useAppRoutes, useEmbedMode } from '../context/EmbedModeContext'
 import { canAddSubIdea } from '../lib/permissions'
-import { isContainerIdea, isSubIdea } from '../lib/ideaUtils'
+import {
+  isContainerIdea,
+  isProjectIdea,
+  isSubIdea,
+  isTaskParentIdea,
+} from '../lib/ideaUtils'
 import { IDEA_TERM } from '../constants/terminology'
 
 export function IdeaDetailPage() {
@@ -90,8 +95,9 @@ export function IdeaDetailPage() {
 
   const parent =
     isSubIdea(idea) && idea.parentId ? getIdeaById(idea.parentId) : undefined
-  const subIdeas = isContainerIdea(idea) ? getSubIdeas(idea.id) : []
+  const subIdeas = isTaskParentIdea(idea) ? getSubIdeas(idea.id) : []
   const canAddSub = canAddSubIdea(user, idea)
+  const isProject = isProjectIdea(idea)
 
   const handleUpdate = async (patch: Parameters<typeof updateIdea>[1]) => {
     const result = await updateIdea(idea.id, patch)
@@ -146,6 +152,9 @@ export function IdeaDetailPage() {
             canAddSub={canAddSub}
             canEdit={editable}
             onUpdate={(patch) => void handleUpdate(patch)}
+            onCloseProject={
+              isProject && completable ? handleComplete : undefined
+            }
           />
           <IdeaDetailSidebar
             idea={idea}
@@ -157,6 +166,14 @@ export function IdeaDetailPage() {
             onCancelRequest={() => setCancelOpen(true)}
             onDelete={handleDelete}
             onUpdate={(patch) => void handleUpdate(patch)}
+            onConvertToProject={
+              editable &&
+              !isProjectIdea(idea) &&
+              !isContainerIdea(idea) &&
+              !idea.parentId
+                ? () => void handleUpdate({ ideaKind: 'project' })
+                : undefined
+            }
           />
         </div>
       </AppShell>

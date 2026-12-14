@@ -1,4 +1,4 @@
-import { Archive, Ban, CheckCheck, Pencil, Rocket, Trash2 } from 'lucide-react'
+import { Archive, Ban, CheckCheck, FolderKanban, Pencil, Rocket, Trash2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { ROUTES } from '../../constants/app'
 import { IDEA_TERM } from '../../constants/terminology'
@@ -27,6 +27,7 @@ export interface IdeaDetailSidebarProps {
   onCancelRequest: () => void
   onDelete: () => void
   onUpdate: (patch: Partial<Idea>) => void
+  onConvertToProject?: () => void
 }
 
 function workflowPatch(status: IdeaWorkflowStatus): Partial<Idea> {
@@ -68,6 +69,7 @@ export function IdeaDetailSidebar({
   onCancelRequest,
   onDelete,
   onUpdate,
+  onConvertToProject,
 }: IdeaDetailSidebarProps) {
   const navigate = useNavigate()
   const { user } = useAuth()
@@ -99,6 +101,20 @@ export function IdeaDetailSidebar({
         <div className="space-y-4">
           {user && (
             <MasterWorkflowActions user={user} idea={idea} isContainer={isContainer} />
+          )}
+
+          {onConvertToProject && canEdit && !isContainer && (
+            <button
+              type="button"
+              onClick={onConvertToProject}
+              className={cn(
+                'w-full items-center justify-center gap-2 border border-primary/25 bg-primary/5 py-4 font-label-md text-primary transition-colors hover:bg-primary/10',
+                primaryActionClass,
+              )}
+            >
+              <FolderKanban className="h-5 w-5" />
+              הפוך לפרויקט
+            </button>
           )}
 
           {(canEdit || canComplete) && !isContainer && (

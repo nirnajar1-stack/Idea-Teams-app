@@ -12,13 +12,19 @@ import {
 } from '../../lib/ideaUtils'
 import { Link } from 'react-router-dom'
 import { useAppRoutes } from '../../context/EmbedModeContext'
-import { isContainerIdea, isSubIdea } from '../../lib/ideaUtils'
+import {
+  isContainerIdea,
+  isProjectIdea,
+  isSubIdea,
+  projectTaskStats,
+} from '../../lib/ideaUtils'
 import { IDEA_TERM } from '../../constants/terminology'
 import type { Idea, IdeaPriority } from '../../types/idea'
 import { Badge } from '../ui/Badge'
 import { WorkflowStatusBadge } from '../ui/WorkflowStatusBadge'
 import { CollapsibleBlock } from '../ui/CollapsibleBlock'
 import { ContainerBadge } from '../ui/ContainerBadge'
+import { ProjectBadge } from '../ui/ProjectBadge'
 import { ExecutionBadge } from '../ui/ExecutionBadge'
 import { InboxBadge } from '../ui/InboxBadge'
 import { IdeaVisibilityBadge } from '../ui/IdeaVisibilityBadge'
@@ -27,6 +33,7 @@ import { MetaBadgeRow } from '../ui/MetaBadgeRow'
 import { TargetDateBadge } from '../ui/TargetDateBadge'
 import { IdeaChatSection } from '../chat/IdeaChatSection'
 import { SubIdeasSection } from './SubIdeasSection'
+import { ProjectTasksSection } from './ProjectTasksSection'
 import { AuditLogSection } from './AuditLogSection'
 import { AttachmentUpload } from './AttachmentUpload'
 import { GoalsTagsEditor } from './GoalsTagsEditor'
@@ -51,6 +58,7 @@ export interface IdeaDetailContentProps {
   canAddSub?: boolean
   canEdit?: boolean
   onUpdate?: (patch: Partial<Idea>) => void
+  onCloseProject?: () => void
 }
 
 export function IdeaDetailContent({
@@ -60,8 +68,11 @@ export function IdeaDetailContent({
   canAddSub = false,
   canEdit = false,
   onUpdate,
+  onCloseProject,
 }: IdeaDetailContentProps) {
   const routes = useAppRoutes()
+  const isProject = isProjectIdea(idea)
+  const taskStats = isProject ? projectTaskStats(subIdeas) : null
 
   return (
     <div className="space-y-8 lg:col-span-8">
@@ -87,6 +98,12 @@ export function IdeaDetailContent({
             <>
               {isContainerIdea(idea) && (
                 <ContainerBadge subCount={subIdeas.length} />
+              )}
+              {isProject && taskStats && (
+                <ProjectBadge
+                  completed={taskStats.completed}
+                  total={taskStats.total}
+                />
               )}
               {isSubIdea(idea) && (
                 <Badge variant="surface">תת-בקשה/רעיון</Badge>
@@ -170,6 +187,16 @@ export function IdeaDetailContent({
 
       {isContainerIdea(idea) && (
         <SubIdeasSection parent={idea} subIdeas={subIdeas} canAdd={canAddSub} />
+      )}
+
+      {isProject && (
+        <ProjectTasksSection
+          parent={idea}
+          tasks={subIdeas}
+          canAdd={canAddSub}
+          canEdit={canEdit}
+          onCloseProject={() => onCloseProject?.()}
+        />
       )}
 
       <section className="glass-card-hover p-6">

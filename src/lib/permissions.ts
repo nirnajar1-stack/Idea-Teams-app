@@ -77,7 +77,8 @@ export function canAddSubIdea(
   user: AppUser | null,
   parent: Idea,
 ): boolean {
-  if (!user || parent.ideaKind !== 'container') return false
+  if (!user) return false
+  if (parent.ideaKind !== 'container' && parent.ideaKind !== 'project') return false
   return canEditIdea(user, parent)
 }
 

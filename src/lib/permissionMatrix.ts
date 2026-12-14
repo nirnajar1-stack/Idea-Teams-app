@@ -146,7 +146,8 @@ export function canCreateSubIdeaWithRules(
   myGroupIds: string[] = [],
   rules?: Map<PermissionKey, PermissionRule>,
 ): boolean {
-  if (!user || parent.ideaKind !== 'container') return false
+  if (!user) return false
+  if (parent.ideaKind !== 'container' && parent.ideaKind !== 'project') return false
   return withActionGate(
     { user, myGroupIds, rules: rules ?? new Map() },
     'action.create_sub_idea',

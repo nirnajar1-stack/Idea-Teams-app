@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { canDeleteIdea, canEditIdea, canManageUsers, canViewIdea, filterVisibleIdeas } from './permissions'
+import {
+  canAddSubIdea,
+  canDeleteIdea,
+  canEditIdea,
+  canManageUsers,
+  canViewIdea,
+  filterVisibleIdeas,
+} from './permissions'
+import { isRootIdea } from './ideaUtils'
 import type { Idea } from '../types/idea'
 import type { AppUser, StoredUser } from '../types/user'
 
@@ -156,6 +164,16 @@ describe('permissions', () => {
   it('assignee can edit', () => {
     const assigned = { ...baseIdea, createdByUserId: 'nir', assigneeUserId: 'golan' }
     expect(canEditIdea(member, assigned)).toBe(true)
+  })
+
+  it('canAddSubIdea allows project and container but not standard', () => {
+    expect(canAddSubIdea(manager, { ...baseIdea, ideaKind: 'project' })).toBe(true)
+    expect(canAddSubIdea(manager, { ...baseIdea, ideaKind: 'container' })).toBe(true)
+    expect(canAddSubIdea(manager, { ...baseIdea, ideaKind: 'standard' })).toBe(false)
+  })
+
+  it('project child tasks are not root ideas', () => {
+    expect(isRootIdea({ ...baseIdea, parentId: 'project-1' })).toBe(false)
   })
 
   it('members see team ideas in filter', () => {

@@ -57,6 +57,15 @@ export function isContainerIdea(idea: Idea): boolean {
   return idea.ideaKind === 'container'
 }
 
+export function isProjectIdea(idea: Idea): boolean {
+  return idea.ideaKind === 'project'
+}
+
+/** מארז או פרויקט — הורה למשימות/תת-בקשות */
+export function isTaskParentIdea(idea: Idea): boolean {
+  return isContainerIdea(idea) || isProjectIdea(idea)
+}
+
 export function isSubIdea(idea: Idea): boolean {
   return !!idea.parentId
 }
@@ -344,6 +353,7 @@ export const IDEA_SOURCE_LABELS: Record<IdeaSource, string> = {
 export const IDEA_KIND_LABELS: Record<IdeaKind, string> = {
   standard: 'בקשה/רעיון',
   container: 'בקשה/רעיון עם תת-בקשות/רעיונות',
+  project: 'פרויקט',
 }
 
 export function containerProgress(subIdeas: Idea[]): {
@@ -360,6 +370,29 @@ export function containerProgress(subIdeas: Idea[]): {
   return {
     percent: avg,
     stepLabel: `${done} מתוך ${subIdeas.length} תת-בקשות/רעיונות הושלמו`,
+  }
+}
+
+export function projectTaskStats(tasks: Idea[]): {
+  total: number
+  completed: number
+  inProgress: number
+  pending: number
+  percent: number
+  allCompleted: boolean
+} {
+  const total = tasks.length
+  const completed = tasks.filter((t) => t.workflowStatus === 'completed').length
+  const inProgress = tasks.filter((t) => t.workflowStatus === 'in_progress').length
+  const pending = tasks.filter((t) => t.workflowStatus === 'pending').length
+  const percent = total === 0 ? 0 : Math.round((completed / total) * 100)
+  return {
+    total,
+    completed,
+    inProgress,
+    pending,
+    percent,
+    allCompleted: total > 0 && completed === total,
   }
 }
 
