@@ -34,6 +34,7 @@ import { TargetDateBadge } from '../ui/TargetDateBadge'
 import { IdeaChatSection } from '../chat/IdeaChatSection'
 import { SubIdeasSection } from './SubIdeasSection'
 import { ProjectTasksSection } from './ProjectTasksSection'
+import { ProjectContentBlocks } from './ProjectContentBlocks'
 import { AuditLogSection } from './AuditLogSection'
 import { AttachmentUpload } from './AttachmentUpload'
 import { GoalsTagsEditor } from './GoalsTagsEditor'
@@ -197,6 +198,10 @@ export function IdeaDetailContent({
           canEdit={canEdit}
           onCloseProject={() => onCloseProject?.()}
         />
+      )}
+
+      {isProject && (
+        <ProjectContentBlocks projectId={idea.id} canEdit={canEdit} />
       )}
 
       <section className="glass-card-hover p-6">

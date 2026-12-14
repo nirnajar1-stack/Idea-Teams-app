@@ -8,6 +8,8 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      // Client registers via virtual:pwa-register (reload on update). Avoid double inject.
+      injectRegister: false,
       includeAssets: ['ogen-logo.png', 'favicon.png'],
       workbox: {
         cleanupOutdatedCaches: true,
@@ -45,5 +47,6 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: './src/test/setup.ts',
+    exclude: ['**/node_modules/**', '**/dist/**', '**/automation/**'],
   },
 })
