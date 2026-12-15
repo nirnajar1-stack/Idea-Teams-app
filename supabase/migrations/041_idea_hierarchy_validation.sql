@@ -425,8 +425,22 @@ begin
 end;
 $$;
 
-grant execute on function work.would_create_idea_parent_cycle(text, text) to anon, authenticated;
-grant execute on function work.idea_chain_depth_under_root(text) to anon, authenticated;
-grant execute on function work.validate_idea_parent(text, text, text) to anon, authenticated;
-grant execute on function work.insert_idea_for_session(text, jsonb) to anon, authenticated;
-grant execute on function work.update_idea_for_session(text, text, jsonb) to anon, authenticated;
+revoke all on function work.would_create_idea_parent_cycle(text, text)
+from public, anon, authenticated;
+
+revoke all on function work.idea_chain_depth_under_root(text)
+from public, anon, authenticated;
+
+revoke all on function work.validate_idea_parent(text, text, text)
+from public, anon, authenticated;
+
+revoke all on function work.ideas_validate_parent_trigger()
+from public, anon, authenticated;
+
+revoke all on function work.insert_idea_for_session(text, jsonb) from public;
+grant execute on function work.insert_idea_for_session(text, jsonb)
+to anon, authenticated;
+
+revoke all on function work.update_idea_for_session(text, text, jsonb) from public;
+grant execute on function work.update_idea_for_session(text, text, jsonb)
+to anon, authenticated;
