@@ -30,3 +30,5 @@ supabase/.temp/
 *.sw?
 
 auto-voralpen-premium/
+.vercel
+.env*

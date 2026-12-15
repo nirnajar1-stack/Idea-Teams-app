@@ -6,18 +6,17 @@ import {
   AlertCircle,
   Ban,
 } from 'lucide-react'
+import { useMemo } from 'react'
 import {
   formatIdeaDateLong,
-  PRIORITY_LABELS,
-} from '../../lib/ideaUtils'
-import { Link } from 'react-router-dom'
-import { useAppRoutes } from '../../context/EmbedModeContext'
-import {
+  getProjectProgressUnits,
   isContainerIdea,
   isProjectIdea,
   isSubIdea,
-  projectTaskStats,
+  PRIORITY_LABELS,
 } from '../../lib/ideaUtils'
+import { useIdeas } from '../../context/IdeasContext'
+import { IdeaBreadcrumbs } from '../ui/IdeaBreadcrumbs'
 import { IDEA_TERM } from '../../constants/terminology'
 import type { Idea, IdeaPriority } from '../../types/idea'
 import { Badge } from '../ui/Badge'
@@ -64,16 +63,19 @@ export interface IdeaDetailContentProps {
 
 export function IdeaDetailContent({
   idea,
-  parent,
+  parent: _parent,
   subIdeas = [],
   canAddSub = false,
   canEdit = false,
   onUpdate,
   onCloseProject,
 }: IdeaDetailContentProps) {
-  const routes = useAppRoutes()
+  const { ideas } = useIdeas()
+  const ideasById = useMemo(() => new Map(ideas.map((i) => [i.id, i])), [ideas])
   const isProject = isProjectIdea(idea)
-  const taskStats = isProject ? projectTaskStats(subIdeas) : null
+  const taskStats = isProject
+    ? getProjectProgressUnits(idea.id, ideasById)
+    : null
 
   return (
     <div className="space-y-8 lg:col-span-8">
@@ -119,14 +121,7 @@ export function IdeaDetailContent({
             </>
           }
         />
-        {parent && (
-          <Link
-            to={routes.ideaDetail(parent.id)}
-            className="mb-3 inline-flex font-label-md text-primary hover:underline"
-          >
-            ← חלק ממארז: {parent.title}
-          </Link>
-        )}
+        <IdeaBreadcrumbs idea={idea} ideasById={ideasById} />
         <h1 className="mb-4 font-display text-headline-lg-mobile text-on-surface md:text-headline-lg">
           {idea.title}
         </h1>

@@ -1,4 +1,5 @@
 import { Archive, ArrowLeft, Code, ListTodo, Rocket, Verified, Wrench } from 'lucide-react'
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useAppRoutes } from '../../context/EmbedModeContext'
@@ -7,10 +8,10 @@ import { useFlashOnChange } from '../../hooks/useFlashOnChange'
 import {
   CATEGORY_LABELS,
   formatIdeaDate,
+  getProjectProgressUnits,
   isContainerIdea,
   isProjectIdea,
   PRIORITY_LABELS,
-  projectTaskStats,
 } from '../../lib/ideaUtils'
 import { cn } from '../../lib/cn'
 import type { Idea, IdeaPriority } from '../../types/idea'
@@ -54,7 +55,7 @@ export function IdeaListCard({
   onExecutionToggle,
 }: IdeaListCardProps) {
   const routes = useAppRoutes()
-  const { getSubIdeas } = useIdeas()
+  const { getSubIdeas, ideas } = useIdeas()
   const executionFlash = useFlashOnChange(idea.sentToExecution)
   const priorityFlash = useFlashOnChange(idea.priority)
   const CategoryIcon =
@@ -65,7 +66,10 @@ export function IdeaListCard({
         : Verified
   const subIdeas = isContainerIdea(idea) || isProjectIdea(idea) ? getSubIdeas(idea.id) : []
   const subCount = isContainerIdea(idea) ? subIdeas.length : 0
-  const projectStats = isProjectIdea(idea) ? projectTaskStats(subIdeas) : null
+  const ideasById = useMemo(() => new Map(ideas.map((i) => [i.id, i])), [ideas])
+  const projectStats = isProjectIdea(idea)
+    ? getProjectProgressUnits(idea.id, ideasById)
+    : null
 
   const executionToggleButton = showMasterExecutionToggle && onExecutionToggle && (
     <button

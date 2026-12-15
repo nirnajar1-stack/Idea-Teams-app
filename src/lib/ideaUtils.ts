@@ -61,7 +61,7 @@ export function isProjectIdea(idea: Idea): boolean {
   return idea.ideaKind === 'project'
 }
 
-/** מארז או פרויקט — הורה למשימות/תת-בקשות */
+/** מארז או פרויקט — הורה למשימות/תת-בקשות (לא כולל Task עם Sub Tasks) */
 export function isTaskParentIdea(idea: Idea): boolean {
   return isContainerIdea(idea) || isProjectIdea(idea)
 }
@@ -72,6 +72,158 @@ export function isSubIdea(idea: Idea): boolean {
 
 export function isRootIdea(idea: Idea): boolean {
   return !idea.parentId
+}
+
+export type IdeasById = Map<string, Idea>
+
+/** Walk toward root. Returns [] on missing parent or cycle (fail closed). */
+export function getIdeaAncestors(
+  idea: Idea,
+  ideasById: IdeasById,
+): Idea[] | null {
+  const chain: Idea[] = []
+  const seen = new Set<string>([idea.id])
+  let current: Idea | undefined = idea
+  while (current?.parentId) {
+    const parent = ideasById.get(current.parentId)
+    if (!parent) return null
+    if (seen.has(parent.id)) return null
+    seen.add(parent.id)
+    chain.push(parent)
+    current = parent
+  }
+  return chain
+}
+
+export function getIdeaRoot(idea: Idea, ideasById: IdeasById): Idea | null {
+  const ancestors = getIdeaAncestors(idea, ideasById)
+  if (ancestors === null) return null
+  return ancestors.length === 0 ? idea : ancestors[ancestors.length - 1]
+}
+
+/**
+ * Project = 0, Task under project = 1, Sub Task = 2.
+ * Root standard / container = 0. Child under container = 1.
+ * Malformed hierarchy → null.
+ */
+export function getIdeaDepth(idea: Idea, ideasById: IdeasById): number | null {
+  const ancestors = getIdeaAncestors(idea, ideasById)
+  if (ancestors === null) return null
+  return ancestors.length
+}
+
+export function wouldCreateParentCycle(
+  ideaId: string,
+  newParentId: string | null | undefined,
+  ideasById: IdeasById,
+): boolean {
+  if (!newParentId) return false
+  if (newParentId === ideaId) return true
+  let currentId: string | undefined = newParentId
+  const seen = new Set<string>()
+  while (currentId) {
+    if (currentId === ideaId) return true
+    if (seen.has(currentId)) return true
+    seen.add(currentId)
+    currentId = ideasById.get(currentId)?.parentId
+  }
+  return false
+}
+
+/** Project, container, or Task (depth 1 under project) may have children. */
+export function canHaveChildren(idea: Idea, ideasById: IdeasById): boolean {
+  if (isProjectIdea(idea) || isContainerIdea(idea)) return true
+  if (idea.ideaKind !== 'standard' && idea.ideaKind !== undefined) return false
+  const depth = getIdeaDepth(idea, ideasById)
+  if (depth !== 1) return false
+  const root = getIdeaRoot(idea, ideasById)
+  return !!root && isProjectIdea(root)
+}
+
+export interface BreadcrumbCrumb {
+  id: string
+  title: string
+  label: string
+}
+
+/** Clickable crumbs from root → current (inclusive). null if hierarchy broken. */
+export function getIdeaBreadcrumb(
+  idea: Idea,
+  ideasById: IdeasById,
+): BreadcrumbCrumb[] | null {
+  const ancestors = getIdeaAncestors(idea, ideasById)
+  if (ancestors === null) return null
+  const ordered = [...ancestors].reverse()
+  const nodes = [...ordered, idea]
+  const root = nodes[0]
+  return nodes.map((node, index) => {
+    let labelPrefix = 'בקשה'
+    if (isProjectIdea(node)) labelPrefix = 'פרויקט'
+    else if (isContainerIdea(node)) labelPrefix = 'מארז'
+    else if (root && isProjectIdea(root)) {
+      labelPrefix = index === 1 ? 'משימה' : index >= 2 ? 'תת משימה' : 'בקשה'
+    } else if (root && isContainerIdea(root) && index > 0) {
+      labelPrefix = 'תת-בקשה'
+    }
+    return {
+      id: node.id,
+      title: node.title,
+      label: `${labelPrefix} ${node.title}`,
+    }
+  })
+}
+
+export function getIdeaBreadcrumbLabel(
+  idea: Idea,
+  ideasById: IdeasById,
+): string | null {
+  const crumbs = getIdeaBreadcrumb(idea, ideasById)
+  if (!crumbs) return null
+  return crumbs.map((c) => c.label).join(' > ')
+}
+
+export function countIdeaDescendants(
+  ideaId: string,
+  ideasById: IdeasById,
+): number {
+  let count = 0
+  const queue = [ideaId]
+  const seen = new Set<string>([ideaId])
+  while (queue.length > 0) {
+    const id = queue.pop()!
+    for (const child of ideasById.values()) {
+      if (child.parentId === id && !seen.has(child.id)) {
+        seen.add(child.id)
+        count += 1
+        queue.push(child.id)
+      }
+    }
+  }
+  return count
+}
+
+export function collectIdeaDescendantIds(
+  ideaId: string,
+  ideas: Idea[],
+): Set<string> {
+  const byParent = new Map<string, string[]>()
+  for (const i of ideas) {
+    if (!i.parentId) continue
+    const list = byParent.get(i.parentId)
+    if (list) list.push(i.id)
+    else byParent.set(i.parentId, [i.id])
+  }
+  const out = new Set<string>()
+  const queue = [ideaId]
+  while (queue.length > 0) {
+    const id = queue.pop()!
+    for (const childId of byParent.get(id) ?? []) {
+      if (out.has(childId)) continue
+      out.add(childId)
+      queue.push(childId)
+    }
+  }
+  return out
 }
 
 function isClosedWorkflow(
@@ -373,7 +525,7 @@ export function containerProgress(subIdeas: Idea[]): {
   }
 }
 
-export function projectTaskStats(tasks: Idea[]): {
+function workflowStats(items: Idea[]): {
   total: number
   completed: number
   inProgress: number
@@ -381,10 +533,10 @@ export function projectTaskStats(tasks: Idea[]): {
   percent: number
   allCompleted: boolean
 } {
-  const total = tasks.length
-  const completed = tasks.filter((t) => t.workflowStatus === 'completed').length
-  const inProgress = tasks.filter((t) => t.workflowStatus === 'in_progress').length
-  const pending = tasks.filter((t) => t.workflowStatus === 'pending').length
+  const total = items.length
+  const completed = items.filter((t) => t.workflowStatus === 'completed').length
+  const inProgress = items.filter((t) => t.workflowStatus === 'in_progress').length
+  const pending = items.filter((t) => t.workflowStatus === 'pending').length
   const percent = total === 0 ? 0 : Math.round((completed / total) * 100)
   return {
     total,
@@ -394,6 +546,37 @@ export function projectTaskStats(tasks: Idea[]): {
     percent,
     allCompleted: total > 0 && completed === total,
   }
+}
+
+/** Direct-child stats (container / legacy). Prefer getProjectProgressUnits for projects. */
+export function projectTaskStats(tasks: Idea[]) {
+  return workflowStats(tasks)
+}
+
+/**
+ * Leaf-based project progress:
+ * Task without Sub Tasks = 1 leaf; Task with Sub Tasks = only the Sub Tasks count.
+ */
+export function getProjectProgressUnits(
+  projectId: string,
+  ideasById: IdeasById,
+): ReturnType<typeof workflowStats> & { leaves: Idea[] } {
+  const tasks = [...ideasById.values()].filter((i) => i.parentId === projectId)
+  const leaves: Idea[] = []
+  for (const task of tasks) {
+    const subs = [...ideasById.values()].filter((i) => i.parentId === task.id)
+    if (subs.length > 0) leaves.push(...subs)
+    else leaves.push(task)
+  }
+  return { ...workflowStats(leaves), leaves }
+}
+
+export function getTaskSubProgressUnits(
+  taskId: string,
+  ideasById: IdeasById,
+): ReturnType<typeof workflowStats> {
+  const subs = [...ideasById.values()].filter((i) => i.parentId === taskId)
+  return workflowStats(subs)
 }
 
 export const WORKFLOW_LABELS = {
