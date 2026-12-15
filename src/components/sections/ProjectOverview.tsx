@@ -35,10 +35,6 @@ export function ProjectOverview({ project }: ProjectOverviewProps) {
         }
       />
       <div className="grid grid-cols-2 gap-x-4 gap-y-2 font-label-sm text-secondary sm:flex sm:flex-wrap sm:items-center sm:gap-x-0">
-        <span className="text-on-surface sm:after:mx-3 sm:after:text-outline-variant sm:after:content-['·']">
-          <span className="font-label-md text-on-surface">{stats.percent}%</span>{' '}
-          התקדמות
-        </span>
         <span className="sm:after:mx-3 sm:after:text-outline-variant sm:after:content-['·']">
           {stats.completed}/{stats.total} הושלמו
         </span>
