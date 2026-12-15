@@ -140,6 +140,71 @@ export function canHaveChildren(idea: Idea, ideasById: IdeasById): boolean {
   return !!root && isProjectIdea(root)
 }
 
+/**
+ * Mirrors DB validate_idea_parent + validate_idea_subtree for a proposed
+ * parent_id / idea_kind change (no mutation). Used by unit tests.
+ */
+export function isValidIdeaHierarchyChange(
+  ideaId: string,
+  newParentId: string | null | undefined,
+  newKind: Idea['ideaKind'] | undefined,
+  ideasById: IdeasById,
+): boolean {
+  const kind = newKind || 'standard'
+  if ((kind === 'project' || kind === 'container') && newParentId) return false
+  if (newParentId && kind !== 'standard') return false
+  if (wouldCreateParentCycle(ideaId, newParentId, ideasById)) return false
+
+  let newDepth = 0
+  let rootKind: NonNullable<Idea['ideaKind']> | 'standard' = kind
+
+  if (newParentId) {
+    const parent = ideasById.get(newParentId)
+    if (!parent) return false
+    const parentDepth = getIdeaDepth(parent, ideasById)
+    if (parentDepth === null) return false
+    newDepth = parentDepth + 1
+    const root = getIdeaRoot(parent, ideasById)
+    if (!root) return false
+    rootKind = root.ideaKind || 'standard'
+
+    if (rootKind === 'project') {
+      if (newDepth > 2) return false
+    } else if (rootKind === 'container') {
+      if (newDepth > 1) return false
+      if ((parent.ideaKind || 'standard') !== 'container') return false
+    } else {
+      return false
+    }
+  }
+
+  const descendants: { id: string; relDepth: number }[] = []
+  const queue: { id: string; relDepth: number }[] = [{ id: ideaId, relDepth: 0 }]
+  const seen = new Set<string>([ideaId])
+  while (queue.length > 0) {
+    const node = queue.pop()!
+    for (const child of ideasById.values()) {
+      if (child.parentId !== node.id || seen.has(child.id)) continue
+      seen.add(child.id)
+      const relDepth = node.relDepth + 1
+      descendants.push({ id: child.id, relDepth })
+      queue.push({ id: child.id, relDepth })
+    }
+  }
+
+  if (descendants.length === 0) return true
+
+  if (!newParentId && rootKind === 'standard') return false
+
+  for (const d of descendants) {
+    const abs = newDepth + d.relDepth
+    if (rootKind === 'project' && abs > 2) return false
+    if (rootKind === 'container' && abs > 1) return false
+    if (rootKind === 'standard') return false
+  }
+  return true
+}
+
 export interface BreadcrumbCrumb {
   id: string
   title: string

@@ -7,6 +7,7 @@ import {
   getIdeaRoot,
   getProjectProgressUnits,
   getTaskSubProgressUnits,
+  isValidIdeaHierarchyChange,
   wouldCreateParentCycle,
 } from './ideaUtils'
 import type { Idea } from '../types/idea'
@@ -113,5 +114,46 @@ describe('project hierarchy helpers', () => {
     const map = new Map([['o1', orphan]])
     expect(getIdeaDepth(orphan, map)).toBeNull()
     expect(getIdeaAncestors(orphan, map)).toBeNull()
+  })
+})
+
+describe('subtree validation after parent/kind change', () => {
+  const project = mockIdea({ id: 'p1', title: 'P', ideaKind: 'project' })
+  const taskA = mockIdea({ id: 'ta', title: 'A', parentId: 'p1' })
+  const subA1 = mockIdea({ id: 'sa1', title: 'A1', parentId: 'ta' })
+  const taskB = mockIdea({ id: 'tb', title: 'B', parentId: 'p1' })
+  const leaf = mockIdea({ id: 'leaf', title: 'Leaf', parentId: 'p1' })
+  const byId = new Map(
+    [project, taskA, subA1, taskB, leaf].map((i) => [i.id, i]),
+  )
+
+  it('1. Project → Task → Sub Task is valid', () => {
+    expect(isValidIdeaHierarchyChange('sa1', 'ta', 'standard', byId)).toBe(true)
+    expect(isValidIdeaHierarchyChange('ta', 'p1', 'standard', byId)).toBe(true)
+  })
+
+  it('2. moving Task with Sub under another Task is rejected', () => {
+    expect(isValidIdeaHierarchyChange('ta', 'tb', 'standard', byId)).toBe(false)
+  })
+
+  it('3. Task without children may become a Sub Task', () => {
+    expect(isValidIdeaHierarchyChange('leaf', 'tb', 'standard', byId)).toBe(true)
+  })
+
+  it('4. Project with children cannot change to standard', () => {
+    expect(isValidIdeaHierarchyChange('p1', null, 'standard', byId)).toBe(false)
+  })
+
+  it('5. Project with grandchildren cannot change to container', () => {
+    expect(isValidIdeaHierarchyChange('p1', null, 'container', byId)).toBe(false)
+  })
+
+  it('6. legal leaf reparent is allowed', () => {
+    expect(isValidIdeaHierarchyChange('sa1', 'tb', 'standard', byId)).toBe(true)
+  })
+
+  it('7. cycle is still rejected', () => {
+    expect(isValidIdeaHierarchyChange('p1', 'sa1', 'project', byId)).toBe(false)
+    expect(isValidIdeaHierarchyChange('ta', 'sa1', 'standard', byId)).toBe(false)
   })
 })

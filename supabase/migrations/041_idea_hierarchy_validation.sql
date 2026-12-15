@@ -1,5 +1,6 @@
 -- Phase 3: hierarchy validation (max depth 3 under Project, no cycles).
--- Invariant enforced by BEFORE trigger on work.ideas; RPCs also call the same helper.
+-- Invariant enforced by BEFORE trigger on work.ideas; RPCs also call the same helpers.
+-- UPDATE of parent_id/idea_kind also validates the whole subtree (descendants).
 -- Also harden insert_idea_for_session: require existing active app user.
 
 -- ── Helpers ───────────────────────────────────────────────────────────────
@@ -159,6 +160,95 @@ begin
 end;
 $$;
 
+-- After parent_id / idea_kind change, every descendant must still be legal
+-- (depth/cycle under the new root). Simulated — does not update child rows.
+create or replace function work.validate_idea_subtree(
+  p_idea_id text,
+  p_new_parent_id text,
+  p_new_kind text
+)
+returns void
+language plpgsql
+stable
+set search_path = work
+as $$
+declare
+  v_kind text := coalesce(nullif(trim(p_new_kind), ''), 'standard');
+  v_new_depth int;
+  v_root_kind text;
+  v_root work.ideas;
+  v_cur text;
+  v_seen text[] := array[]::text[];
+  v_desc record;
+  v_has_child boolean;
+  v_abs int;
+begin
+  if p_idea_id is null then
+    return;
+  end if;
+
+  select exists(
+    select 1 from work.ideas where parent_id = p_idea_id
+  ) into v_has_child;
+  if not v_has_child then
+    return;
+  end if;
+
+  if work.would_create_idea_parent_cycle(p_idea_id, p_new_parent_id) then
+    raise exception 'idea parent cycle not allowed';
+  end if;
+
+  if p_new_parent_id is null then
+    v_new_depth := 0;
+    v_root_kind := v_kind;
+  else
+    v_new_depth := work.idea_chain_depth_under_root(p_new_parent_id);
+
+    v_cur := p_new_parent_id;
+    while v_cur is not null loop
+      if v_cur = any(v_seen) then
+        raise exception 'idea parent cycle not allowed';
+      end if;
+      v_seen := array_append(v_seen, v_cur);
+      select * into v_root from work.ideas where id = v_cur;
+      if not found then
+        raise exception 'parent idea not found';
+      end if;
+      exit when v_root.parent_id is null;
+      v_cur := v_root.parent_id;
+    end loop;
+    v_root_kind := coalesce(v_root.idea_kind, 'standard');
+  end if;
+
+  -- Changing a project/container root to standard while it still has children
+  if v_root_kind = 'standard' then
+    raise exception 'standard root cannot be a parent in hierarchy';
+  end if;
+
+  for v_desc in
+    with recursive tree as (
+      select i.id, 1 as rel_depth
+      from work.ideas i
+      where i.parent_id = p_idea_id
+      union all
+      select c.id, t.rel_depth + 1
+      from work.ideas c
+      join tree t on c.parent_id = t.id
+      where t.rel_depth < 8
+    )
+    select id, rel_depth from tree
+  loop
+    v_abs := v_new_depth + v_desc.rel_depth;
+    if v_root_kind = 'project' and v_abs > 2 then
+      raise exception 'project hierarchy max depth is 3 levels';
+    end if;
+    if v_root_kind = 'container' and v_abs > 1 then
+      raise exception 'container hierarchy max depth is 2 levels';
+    end if;
+  end loop;
+end;
+$$;
+
 create or replace function work.ideas_validate_parent_trigger()
 returns trigger
 language plpgsql
@@ -170,6 +260,14 @@ begin
     new.parent_id,
     coalesce(new.idea_kind, 'standard')
   );
+  -- INSERT has no descendants; subtree check is for UPDATE of parent/kind
+  if tg_op = 'UPDATE' then
+    perform work.validate_idea_subtree(
+      new.id,
+      new.parent_id,
+      coalesce(new.idea_kind, 'standard')
+    );
+  end if;
   return new;
 end;
 $$;
@@ -343,6 +441,7 @@ begin
 
   if (p_patch ? 'parent_id') or (p_patch ? 'idea_kind') then
     perform work.validate_idea_parent(p_idea_id, v_next_parent, v_next_kind);
+    perform work.validate_idea_subtree(p_idea_id, v_next_parent, v_next_kind);
   end if;
 
   update work.ideas i set
@@ -432,6 +531,9 @@ revoke all on function work.idea_chain_depth_under_root(text)
 from public, anon, authenticated;
 
 revoke all on function work.validate_idea_parent(text, text, text)
+from public, anon, authenticated;
+
+revoke all on function work.validate_idea_subtree(text, text, text)
 from public, anon, authenticated;
 
 revoke all on function work.ideas_validate_parent_trigger()
