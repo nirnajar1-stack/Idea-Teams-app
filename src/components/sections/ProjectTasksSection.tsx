@@ -1,4 +1,4 @@
-import { Check, ChevronDown, CirclePlus, ListTodo, Loader2 } from 'lucide-react'
+import { Check, ChevronDown, CirclePlus, Loader2 } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { useAuth } from '../../context/AuthContext'
@@ -10,13 +10,11 @@ import {
   formatIdeaDate,
   getProjectProgressUnits,
   getTaskSubProgressUnits,
-  PRIORITY_LABELS,
   WORKFLOW_LABELS,
 } from '../../lib/ideaUtils'
 import { canCreateSubIdeaWithRules } from '../../lib/permissionMatrix'
 import { cn } from '../../lib/cn'
 import type { Idea, IdeaWorkflowStatus } from '../../types/idea'
-import { ProgressBar } from '../ui/ProgressBar'
 import { WorkflowStatusBadge } from '../ui/WorkflowStatusBadge'
 import { DateInput } from '../ui/DateInput'
 import { Input } from '../ui/Input'
@@ -158,7 +156,7 @@ export function ProjectTasksSection({
     formTarget && (
       <form
         onSubmit={(e) => void handleCreate(e)}
-        className="mb-4 space-y-3 border border-border-light bg-surface-subtle/80 p-4"
+        className="mb-3 space-y-3 border border-border-light/80 p-3"
       >
         <Input
           label="כותרת"
@@ -224,7 +222,7 @@ export function ProjectTasksSection({
           <button
             type="button"
             onClick={resetForm}
-            className="border border-border-light px-4 py-2 font-label-md text-secondary hover:bg-surface-container-low"
+            className="px-4 py-2 font-label-md text-secondary hover:bg-surface-container-low"
           >
             ביטול
           </button>
@@ -233,23 +231,9 @@ export function ProjectTasksSection({
     )
 
   return (
-    <section className="glass-card p-6 md:p-8">
-      <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center bg-primary/10">
-            <ListTodo className="h-6 w-6 text-primary" />
-          </div>
-          <div>
-            <h2 className="font-display text-headline-md text-on-surface">
-              משימות בפרויקט
-            </h2>
-            <p className="font-label-sm text-secondary">
-              {stats.total === 0
-                ? 'טרם נוספו משימות לפרויקט'
-                : `${stats.completed} מתוך ${stats.total} הושלמו · ${stats.percent}%`}
-            </p>
-          </div>
-        </div>
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-display text-headline-md text-on-surface">משימות</h2>
         {canAdd && (
           <button
             type="button"
@@ -258,42 +242,16 @@ export function ProjectTasksSection({
             }
             className="btn-boutique inline-flex items-center gap-2"
           >
-            <CirclePlus className="h-5 w-5" />
-            הוסף משימה
+            <CirclePlus className="h-4 w-4" />
+            + משימה
           </button>
         )}
       </div>
 
-      <div className="mb-4">
-        <ProgressBar
-          percent={stats.percent}
-          label={`${stats.percent}%`}
-          stepLabel={
-            stats.total === 0
-              ? undefined
-              : `${stats.completed} מתוך ${stats.total} הושלמו`
-          }
-        />
-      </div>
-
-      {stats.total > 0 && (
-        <div className="mb-6 flex flex-wrap gap-3 font-label-sm text-secondary">
-          <span>
-            {WORKFLOW_LABELS.completed}: {stats.completed}
-          </span>
-          <span>
-            {WORKFLOW_LABELS.in_progress}: {stats.inProgress}
-          </span>
-          <span>
-            {WORKFLOW_LABELS.pending}: {stats.pending}
-          </span>
-        </div>
-      )}
-
       {showCloseCta && canEdit && (
-        <div className="mb-6 flex flex-col gap-3 border border-primary/25 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="font-body-md text-on-surface">
-            כל המשימות הושלמו. לסגור את הפרויקט?
+        <div className="flex flex-col gap-2 border border-primary/20 px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="font-body-sm text-on-surface">
+            כל משימות הפרויקט הושלמו
           </p>
           <button
             type="button"
@@ -309,11 +267,11 @@ export function ProjectTasksSection({
       {formTarget?.kind === 'task' && renderForm()}
 
       {tasks.length === 0 ? (
-        <p className="border border-dashed border-border-light bg-surface-subtle/80 p-8 text-center font-body-md text-secondary">
+        <p className="border border-dashed border-border-light px-4 py-8 text-center font-body-md text-secondary">
           הוסיפו משימות כדי לפרק את הפרויקט לשלבים ברורים.
         </p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="divide-y divide-border-light border-y border-border-light">
           {tasks.map((task) => {
             const expanded = expandedId === task.id
             const subs = getSubIdeas(task.id)
@@ -336,23 +294,21 @@ export function ProjectTasksSection({
               canEdit
 
             return (
-              <li
-                key={task.id}
-                className="border border-border-light bg-surface-container-low/80"
-              >
+              <li key={task.id}>
                 <button
                   type="button"
                   onClick={() =>
                     setExpandedId((id) => (id === task.id ? null : task.id))
                   }
-                  className="flex w-full items-center gap-3 p-3 text-right transition-colors hover:bg-surface-container"
+                  aria-expanded={expanded}
+                  className="flex w-full items-center gap-2 py-3 text-right transition-colors hover:bg-surface-container-low/40 sm:gap-3"
                 >
                   <span
                     className={cn(
                       'flex h-5 w-5 shrink-0 items-center justify-center border',
                       task.workflowStatus === 'completed'
                         ? 'border-success-vibrant bg-success-vibrant/15 text-success-vibrant'
-                        : 'border-border-light text-transparent',
+                        : 'border-outline-variant text-transparent',
                     )}
                     aria-hidden
                   >
@@ -360,29 +316,29 @@ export function ProjectTasksSection({
                   </span>
                   <span
                     className={cn(
-                      'min-w-0 flex-1 font-label-md text-on-surface',
+                      'min-w-0 flex-1 truncate font-label-md text-on-surface',
                       task.workflowStatus === 'completed' &&
-                        'text-secondary line-through',
+                        'text-secondary line-through decoration-outline-variant',
                     )}
                   >
                     {task.title}
-                    {subs.length > 0 && (
-                      <span className="ms-2 font-label-sm text-secondary">
-                        ({subStats.completed}/{subStats.total})
-                      </span>
-                    )}
                   </span>
-                  <WorkflowStatusBadge status={task.workflowStatus} compact />
+                  {subs.length > 0 && (
+                    <span className="shrink-0 font-label-sm tabular-nums text-secondary">
+                      {subStats.completed}/{subStats.total}
+                    </span>
+                  )}
                   {assigneeName && (
-                    <span className="hidden font-label-sm text-secondary sm:inline">
+                    <span className="hidden shrink-0 font-label-sm text-secondary sm:inline">
                       {assigneeName}
                     </span>
                   )}
                   {task.targetStartDate && (
-                    <span className="hidden font-label-sm text-secondary md:inline">
+                    <span className="hidden shrink-0 font-label-sm text-secondary md:inline">
                       {formatIdeaDate(task.targetStartDate)}
                     </span>
                   )}
+                  <WorkflowStatusBadge status={task.workflowStatus} compact />
                   <ChevronDown
                     className={cn(
                       'h-4 w-4 shrink-0 text-secondary transition-transform',
@@ -392,13 +348,10 @@ export function ProjectTasksSection({
                 </button>
 
                 {expanded && (
-                  <div className="space-y-3 border-t border-border-light bg-surface-subtle/60 p-4">
-                    <div className="flex flex-wrap gap-2 font-label-sm text-secondary">
-                      <span>עדיפות: {PRIORITY_LABELS[task.priority]}</span>
-                    </div>
+                  <div className="space-y-4 pb-4 ps-7">
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                      <div className="space-y-2">
-                        <label className="block font-label-md text-secondary">
+                      <div className="space-y-1.5">
+                        <label className="block font-label-sm text-secondary">
                           סטטוס
                         </label>
                         <select
@@ -419,8 +372,8 @@ export function ProjectTasksSection({
                           ))}
                         </select>
                       </div>
-                      <div className="space-y-2">
-                        <label className="block font-label-md text-secondary">
+                      <div className="space-y-1.5">
+                        <label className="block font-label-sm text-secondary">
                           אחראי
                         </label>
                         <select
@@ -456,9 +409,9 @@ export function ProjectTasksSection({
                     </div>
 
                     {showTaskCloseCta && (
-                      <div className="flex flex-col gap-2 border border-primary/20 bg-primary/5 p-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex flex-col gap-2 border border-primary/20 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
                         <p className="font-body-sm text-on-surface">
-                          כל תתי המשימות הושלמו. לסגור את המשימה?
+                          כל תתי המשימות הושלמו
                         </p>
                         <button
                           type="button"
@@ -473,96 +426,102 @@ export function ProjectTasksSection({
                       </div>
                     )}
 
-                    {canAddSub && (
-                      <button
-                        type="button"
-                        className="inline-flex items-center gap-1 font-label-md text-primary hover:underline"
-                        onClick={() =>
-                          setFormTarget((t) =>
-                            t?.kind === 'sub' && t.taskId === task.id
-                              ? null
-                              : { kind: 'sub', taskId: task.id },
-                          )
-                        }
-                      >
-                        <CirclePlus className="h-4 w-4" />
-                        + תת משימה
-                      </button>
-                    )}
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-label-sm text-secondary">תתי משימות</p>
+                        {canAddSub && (
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-1 font-label-md text-primary hover:underline"
+                            onClick={() =>
+                              setFormTarget((t) =>
+                                t?.kind === 'sub' && t.taskId === task.id
+                                  ? null
+                                  : { kind: 'sub', taskId: task.id },
+                              )
+                            }
+                          >
+                            <CirclePlus className="h-4 w-4" />
+                            + תת משימה
+                          </button>
+                        )}
+                      </div>
 
-                    {formTarget?.kind === 'sub' &&
-                      formTarget.taskId === task.id &&
-                      renderForm()}
+                      {formTarget?.kind === 'sub' &&
+                        formTarget.taskId === task.id &&
+                        renderForm()}
 
-                    {subs.length > 0 && (
-                      <ul className="ms-4 space-y-1 border-s border-border-light ps-3">
-                        {subs.map((sub) => {
-                          const subAssignee =
-                            users.find((u) => u.id === sub.assigneeUserId)?.name ??
-                            users.find((u) => sub.assigneeUserIds?.includes(u.id))
-                              ?.name
-                          return (
-                            <li
-                              key={sub.id}
-                              className="flex flex-wrap items-center gap-2 bg-surface-container-lowest/80 px-2 py-2"
-                            >
-                              <span
-                                className={cn(
-                                  'flex h-4 w-4 shrink-0 items-center justify-center border',
-                                  sub.workflowStatus === 'completed'
-                                    ? 'border-success-vibrant bg-success-vibrant/15 text-success-vibrant'
-                                    : 'border-border-light text-transparent',
-                                )}
-                                aria-hidden
+                      {subs.length > 0 && (
+                        <ul className="relative space-y-0 border-s border-outline-variant/70 ps-3">
+                          {subs.map((sub) => {
+                            const subAssignee =
+                              users.find((u) => u.id === sub.assigneeUserId)?.name ??
+                              users.find((u) => sub.assigneeUserIds?.includes(u.id))
+                                ?.name
+                            const done = sub.workflowStatus === 'completed'
+                            return (
+                              <li
+                                key={sub.id}
+                                className="flex flex-wrap items-center gap-2 py-2"
                               >
-                                <Check className="h-3 w-3" />
-                              </span>
-                              <span
-                                className={cn(
-                                  'min-w-0 flex-1 font-label-sm text-on-surface',
-                                  sub.workflowStatus === 'completed' &&
-                                    'text-secondary line-through',
-                                )}
-                              >
-                                {sub.title}
-                              </span>
-                              <WorkflowStatusBadge status={sub.workflowStatus} compact />
-                              {subAssignee && (
-                                <span className="font-label-sm text-secondary">
-                                  {subAssignee}
-                                </span>
-                              )}
-                              {sub.targetStartDate && (
-                                <span className="font-label-sm text-secondary">
-                                  {formatIdeaDate(sub.targetStartDate)}
-                                </span>
-                              )}
-                              {canEdit && (
-                                <select
-                                  className="boutique-input max-w-36 py-1 text-xs"
-                                  value={sub.workflowStatus}
-                                  aria-label={`סטטוס ${sub.title}`}
-                                  onChange={(e) =>
-                                    void handleTaskPatch(
-                                      sub.id,
-                                      statusPatch(
-                                        e.target.value as IdeaWorkflowStatus,
-                                      ),
-                                    )
-                                  }
+                                <span
+                                  className={cn(
+                                    'flex h-4 w-4 shrink-0 items-center justify-center border',
+                                    done
+                                      ? 'border-success-vibrant bg-success-vibrant/15 text-success-vibrant'
+                                      : 'border-outline-variant text-transparent',
+                                  )}
+                                  aria-hidden
                                 >
-                                  {STATUS_OPTIONS.map((s) => (
-                                    <option key={s} value={s}>
-                                      {WORKFLOW_LABELS[s]}
-                                    </option>
-                                  ))}
-                                </select>
-                              )}
-                            </li>
-                          )
-                        })}
-                      </ul>
-                    )}
+                                  <Check className="h-3 w-3" />
+                                </span>
+                                <span
+                                  className={cn(
+                                    'min-w-0 flex-1 font-label-sm text-on-surface',
+                                    done &&
+                                      'text-secondary line-through decoration-outline-variant',
+                                  )}
+                                >
+                                  {sub.title}
+                                </span>
+                                {subAssignee && (
+                                  <span className="hidden font-label-sm text-secondary sm:inline">
+                                    {subAssignee}
+                                  </span>
+                                )}
+                                {sub.targetStartDate && (
+                                  <span className="hidden font-label-sm text-secondary md:inline">
+                                    {formatIdeaDate(sub.targetStartDate)}
+                                  </span>
+                                )}
+                                <WorkflowStatusBadge status={sub.workflowStatus} compact />
+                                {canEdit && (
+                                  <select
+                                    className="boutique-input max-w-36 py-1 text-xs"
+                                    value={sub.workflowStatus}
+                                    aria-label={`סטטוס ${sub.title}`}
+                                    onChange={(e) =>
+                                      void handleTaskPatch(
+                                        sub.id,
+                                        statusPatch(
+                                          e.target.value as IdeaWorkflowStatus,
+                                        ),
+                                      )
+                                    }
+                                  >
+                                    {STATUS_OPTIONS.map((s) => (
+                                      <option key={s} value={s}>
+                                        {WORKFLOW_LABELS[s]}
+                                      </option>
+                                    ))}
+                                  </select>
+                                )}
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      )}
+                    </div>
                   </div>
                 )}
               </li>
