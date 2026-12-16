@@ -96,7 +96,7 @@ export function IdeaDetailSidebar({
 
   return (
     <aside className="space-y-6 lg:col-span-4">
-      <div className="sticky top-24 glass-card p-6">
+      <div className="desktop-density-sticky desktop-density-card sticky top-24 glass-card p-6">
         <h3 className="mb-6 font-display text-headline-md text-on-surface">פעולות</h3>
         <div className="space-y-4">
           {user && (

@@ -84,10 +84,10 @@ export function IdeaDetailContent({
   }
 
   return (
-    <div className="space-y-8 lg:col-span-8">
-      <section className="glass-card p-6 md:p-8">
+    <div className="desktop-density-stack space-y-8 lg:col-span-8">
+      <section className="desktop-density-idea-card glass-card p-6 md:p-8">
         <MetaBadgeRow
-          className="mb-6"
+          className="desktop-density-badges mb-6"
           primary={
             <>
               <Badge
@@ -122,10 +122,10 @@ export function IdeaDetailContent({
           }
         />
         <IdeaBreadcrumbs idea={idea} ideasById={ideasById} />
-        <h1 className="mb-4 font-display text-headline-lg-mobile text-on-surface md:text-headline-lg">
+        <h1 className="desktop-density-title mb-4 font-display text-headline-lg-mobile text-on-surface md:text-headline-lg">
           {idea.title}
         </h1>
-        <p className="mb-8 font-body-lg leading-relaxed text-on-surface-variant">
+        <p className="desktop-density-desc mb-8 font-body-lg leading-relaxed text-on-surface-variant">
           {idea.description}
         </p>
         {idea.workflowStatus === 'cancelled' && idea.cancelReason && (
@@ -137,7 +137,7 @@ export function IdeaDetailContent({
             </div>
           </div>
         )}
-        <div className="grid grid-cols-1 gap-6 border border-border-light bg-surface-subtle p-6 md:grid-cols-2">
+        <div className="desktop-density-meta grid grid-cols-1 gap-6 border border-border-light bg-surface-subtle p-6 md:grid-cols-2">
           <div>
             <h3 className="mb-2 font-label-md uppercase tracking-wider text-secondary">
               יוצר הבקשה/רעיון

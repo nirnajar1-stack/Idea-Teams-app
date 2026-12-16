@@ -167,7 +167,7 @@ export function OpenTasksDashboardSection({
         <header className="open-tasks-dashboard__header !mb-4 !pb-4 md:!mb-5">
           <div className="text-right">
             <span className="section-eyebrow">ניהול תפוקה</span>
-            <h2 className="font-display text-label-md text-on-surface md:text-headline-md">
+            <h2 className={cn('font-display text-label-md text-on-surface md:text-headline-md', !home && 'desktop-density-section-label')}>
               משימות פתוחות
             </h2>
           </div>

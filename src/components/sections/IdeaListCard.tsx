@@ -215,7 +215,7 @@ export function IdeaListCard({
   return (
     <article
       className={cn(
-        'glass-card-hover group p-6 md:p-7',
+        'desktop-density-list-card glass-card-hover group p-6 md:p-7',
         (completed || idea.workflowStatus === 'completed') &&
           'border-success-vibrant/25 bg-success-vibrant/5',
         idea.workflowStatus === 'cancelled' && 'border-error/25 bg-error/5',

@@ -24,7 +24,7 @@ export function ProjectOverview({ project }: ProjectOverviewProps) {
     : '—'
 
   return (
-    <section className="space-y-4 border-b border-border-light pb-6">
+    <section className="desktop-density-overview space-y-4 border-b border-border-light pb-6">
       <ProgressBar
         percent={stats.percent}
         label={`${stats.percent}% התקדמות`}

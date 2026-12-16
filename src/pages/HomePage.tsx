@@ -12,7 +12,7 @@ export function HomePage() {
   const showOpenTasks = canViewPage('page.openTasks', true)
 
   return (
-    <AppShell variant="main">
+    <AppShell variant="main" maxWidth="wide">
       <WelcomeHero />
       <TodayFocusSection />
       {showOpenTasks && <OpenTasksDashboardSection variant="home" />}

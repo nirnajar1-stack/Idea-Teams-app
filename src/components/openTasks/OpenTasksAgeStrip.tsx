@@ -11,7 +11,7 @@ export function OpenTasksAgeStrip({
   onSelect: (key: OpenTasksAgeBucket) => void
 }) {
   return (
-    <section aria-label="גיל המשימות">
+    <section className="desktop-density-age" aria-label="גיל המשימות">
       <h3 className="mb-3 font-display text-headline-sm text-on-surface">גיל המשימות</h3>
       <div className="flex gap-2 overflow-x-auto pb-1">
         {items.map((item) => {

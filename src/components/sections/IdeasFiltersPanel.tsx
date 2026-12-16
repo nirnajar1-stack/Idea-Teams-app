@@ -53,7 +53,7 @@ export function IdeasFiltersPanel({
   }, [categories.length, sources.length, onlyMine, priority, onlyExecution])
 
   return (
-    <div className="lg:sticky lg:top-24 lg:z-10">
+    <div className="desktop-density-sticky lg:sticky lg:top-24 lg:z-10">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -84,7 +84,7 @@ export function IdeasFiltersPanel({
         />
       </button>
 
-      <div className={cn('space-y-4 lg:space-y-8', open ? 'block' : 'hidden', 'lg:block')}>
+      <div className={cn('desktop-density-filter-stack space-y-4 lg:space-y-8', open ? 'block' : 'hidden', 'lg:block')}>
         {(showClearAll || activeCount > 0) && onClearAll && (
           <button
             type="button"

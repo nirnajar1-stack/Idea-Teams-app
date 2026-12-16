@@ -57,14 +57,14 @@ export function ProjectDetailContent({
   const ideasById = useMemo(() => new Map(ideas.map((i) => [i.id, i])), [ideas])
 
   return (
-    <div className="space-y-8 lg:col-span-8">
+    <div className="desktop-density-project space-y-8 lg:col-span-8">
       {/* 1–2 Header */}
-      <header className="space-y-3">
+      <header className="desktop-density-project-head space-y-3">
         <IdeaBreadcrumbs idea={idea} ideasById={ideasById} />
         <p className="font-label-sm uppercase tracking-wider text-secondary">
           פרויקט
         </p>
-        <h1 className="font-display text-headline-lg-mobile text-on-surface md:text-headline-lg">
+        <h1 className="desktop-density-title font-display text-headline-lg-mobile text-on-surface md:text-headline-lg">
           {idea.title}
         </h1>
         {idea.description ? (

@@ -50,6 +50,7 @@ export function OpenTasksMetricTile({
   const styles = toneStyles[tone]
   const sharedClass = cn(
     'flex h-full w-full flex-col justify-between rounded-[1.35rem] border text-right transition-all duration-300',
+    'desktop-density-kpi',
     compact ? 'p-3.5 md:p-4' : 'rounded-[1.5rem] p-4 md:p-5',
     styles.shell,
     selected && 'ring-2 ring-primary/40',
@@ -65,6 +66,7 @@ export function OpenTasksMetricTile({
           <p
             className={cn(
               'mt-1.5 font-sans font-bold leading-none tracking-tight',
+              'desktop-density-kpi-value',
               compact ? 'text-[1.75rem]' : 'mt-2 text-[2rem] md:text-[2.25rem]',
               styles.value,
             )}

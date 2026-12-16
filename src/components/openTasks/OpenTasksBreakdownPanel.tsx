@@ -34,7 +34,7 @@ export function OpenTasksBreakdownPanel({
   return (
     <div
       className={cn(
-        'flex h-full flex-col border border-border-light bg-surface-container-lowest',
+        'desktop-density-breakdown flex h-full flex-col border border-border-light bg-surface-container-lowest',
         compact ? 'p-4' : 'p-4 md:p-5',
         className,
       )}
