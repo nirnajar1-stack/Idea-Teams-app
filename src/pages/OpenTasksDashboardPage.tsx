@@ -11,7 +11,7 @@ export function OpenTasksDashboardPage() {
           עומס, פילוח ורשימת עבודה — לפי מקור, אחראי, לייבל וגיל
         </p>
       </div>
-      <OpenTasksDashboardSection showFullViewLink={false} />
+      <OpenTasksDashboardSection />
     </AppShell>
   )
 }

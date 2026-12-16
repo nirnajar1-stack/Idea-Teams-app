@@ -920,6 +920,12 @@
 }
 
 @media (max-width: 767px) {
+  html:has(.pb-mobile-nav) {
+    @apply scroll-pb-mobile-nav;
+  }
+}
+
+@media (max-width: 767px) {
   .lambo-ticker {
     flex-direction: column;
     min-height: auto;

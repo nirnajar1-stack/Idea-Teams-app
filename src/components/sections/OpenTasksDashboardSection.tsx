@@ -5,6 +5,8 @@ import {
   UserX,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ROUTES } from '../../constants/app'
 import { useAuth } from '../../context/AuthContext'
 import { useGroups } from '../../context/GroupsContext'
 import { useIdeas } from '../../context/IdeasContext'
@@ -40,8 +42,7 @@ import { OpenTasksScopeToggle } from '../openTasks/OpenTasksScopeToggle'
 import { OpenTasksWorkList } from '../openTasks/OpenTasksWorkList'
 
 export interface OpenTasksDashboardSectionProps {
-  showFullViewLink?: boolean
-  variant?: 'full' | 'snapshot'
+  variant?: 'full' | 'home'
 }
 
 export function OpenTasksDashboardSection({
@@ -53,6 +54,7 @@ export function OpenTasksDashboardSection({
   const { myGroupIds } = useGroups()
   const { user } = useAuth()
   const [filters, setFilters] = useState<OpenTasksFilterState>(DEFAULT_OPEN_TASKS_FILTER)
+  const home = variant === 'home'
   const [visibleCount, setVisibleCount] = useState(OPEN_TASKS_PAGE_SIZE)
 
   const showTeam = myGroupIds.length > 0
@@ -151,17 +153,15 @@ export function OpenTasksDashboardSection({
     return items
   }, [filters, view.breakdown, ownerNameById, labelNameById])
 
-  const compact = variant === 'snapshot'
-
   return (
     <section
-      className={cn('open-tasks-dashboard', compact && 'mb-5 md:mb-6')}
+      className={cn('open-tasks-dashboard', home && '!mb-5 md:!mb-6')}
       aria-label="דשבורד משימות פתוחות"
     >
       <div
         className={cn(
           'open-tasks-dashboard__shell',
-          compact && '!rounded-[1.35rem] !p-4 md:!p-5',
+          home && '!rounded-[1.35rem] !p-4 md:!p-5',
         )}
       >
         <header className="open-tasks-dashboard__header !mb-4 !pb-4 md:!mb-5">
@@ -178,7 +178,7 @@ export function OpenTasksDashboardSection({
           />
         </header>
 
-        <div className="open-tasks-dashboard__kpi-grid">
+        <div className={cn('open-tasks-dashboard__kpi-grid', home && '!mb-4 md:!mb-5')}>
           <OpenTasksMetricTile
             compact
             label="פתוחות"
@@ -228,6 +228,7 @@ export function OpenTasksDashboardSection({
               title={`לפי ${DIMENSION_LABELS[filters.dimension]}`}
               items={view.breakdown}
               emptyLabel="אין משימות פתוחות בפילוח זה"
+              compact={home}
               selectedKey={filters.selectedKey}
               onSelect={(key) =>
                 patch({ selectedKey: filters.selectedKey === key ? null : key })
@@ -246,23 +247,46 @@ export function OpenTasksDashboardSection({
           />
         </div>
 
-        <div className="mb-4">
-          <OpenTasksActiveFilters
-            chips={chips}
-            onClearAll={() => setFilters((prev) => clearOpenTasksFilters(prev))}
-          />
-        </div>
+        {home ? (
+          <>
+            {chips.length > 0 && (
+              <div className="mb-4">
+                <OpenTasksActiveFilters
+                  chips={chips}
+                  onClearAll={() => setFilters((prev) => clearOpenTasksFilters(prev))}
+                />
+              </div>
+            )}
+            <div className="text-center">
+              <Link
+                to={ROUTES.openTasksDashboard}
+                className="font-label-md text-primary hover:underline"
+              >
+                לכל המשימות הפתוחות
+              </Link>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="mb-4">
+              <OpenTasksActiveFilters
+                chips={chips}
+                onClearAll={() => setFilters((prev) => clearOpenTasksFilters(prev))}
+              />
+            </div>
 
-        <OpenTasksWorkList
-          ideas={view.list}
-          visibleById={visibleById}
-          ownerNameById={ownerNameById}
-          labelNameById={labelNameById}
-          visibleCount={visibleCount}
-          onShowMore={() => setVisibleCount((count) => count + OPEN_TASKS_PAGE_SIZE)}
-          filteredEmpty={hasActiveOpenTasksFilters(filters) && view.operational.length > 0}
-          onClearFilters={() => setFilters((prev) => clearOpenTasksFilters(prev))}
-        />
+            <OpenTasksWorkList
+              ideas={view.list}
+              visibleById={visibleById}
+              ownerNameById={ownerNameById}
+              labelNameById={labelNameById}
+              visibleCount={visibleCount}
+              onShowMore={() => setVisibleCount((count) => count + OPEN_TASKS_PAGE_SIZE)}
+              filteredEmpty={hasActiveOpenTasksFilters(filters) && view.operational.length > 0}
+              onClearFilters={() => setFilters((prev) => clearOpenTasksFilters(prev))}
+            />
+          </>
+        )}
       </div>
     </section>
   )
