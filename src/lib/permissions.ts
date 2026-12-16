@@ -1,5 +1,12 @@
 import type { Idea } from '../types/idea'
 import type { AppUser, StoredUser } from '../types/user'
+import {
+  canHaveChildren,
+  getIdeaAncestors,
+  getIdeaRoot,
+  isProjectIdea,
+  type IdeasById,
+} from './ideaUtils'
 
 /** האם המשתמש מוקצה ישירות או דרך קבוצה */
 export function isIdeaAssignee(
@@ -76,9 +83,17 @@ export function canDeleteIdea(user: AppUser | null, idea: Idea): boolean {
 export function canAddSubIdea(
   user: AppUser | null,
   parent: Idea,
+  ideasById?: IdeasById,
+  usersById: Map<string, StoredUser> = new Map(),
+  userGroupIds: string[] = [],
 ): boolean {
-  if (!user || parent.ideaKind !== 'container') return false
-  return canEditIdea(user, parent)
+  if (!user) return false
+  if (!canEditIdea(user, parent, userGroupIds)) return false
+  if (parent.ideaKind === 'container' || parent.ideaKind === 'project') return true
+  if (!ideasById || !canHaveChildren(parent, ideasById)) return false
+  const root = getIdeaRoot(parent, ideasById)
+  if (!root || !isProjectIdea(root)) return false
+  return canViewIdea(user, root, usersById, userGroupIds)
 }
 
 /** טיימליין מאסטר — תכנון תאריך לרעיונות גלויים */
@@ -127,6 +142,27 @@ export function canViewIdea(
   return false
 }
 
+/**
+ * Visibility walks to root. Missing parent / cycle → hidden.
+ * Under a Project, the project root is the security boundary (and each node must still be viewable).
+ */
+export function canViewIdeaInHierarchy(
+  viewer: AppUser | null,
+  idea: Idea,
+  ideasById: IdeasById,
+  usersById: Map<string, StoredUser>,
+  userGroupIds: string[] = [],
+): boolean {
+  if (!viewer) return false
+  const ancestors = getIdeaAncestors(idea, ideasById)
+  if (ancestors === null) return false
+  if (!canViewIdea(viewer, idea, usersById, userGroupIds)) return false
+  for (const ancestor of ancestors) {
+    if (!canViewIdea(viewer, ancestor, usersById, userGroupIds)) return false
+  }
+  return true
+}
+
 export function filterVisibleIdeas(
   ideas: Idea[],
   viewer: AppUser | null,
@@ -135,12 +171,7 @@ export function filterVisibleIdeas(
 ): Idea[] {
   if (!viewer) return []
   const byId = new Map(ideas.map((i) => [i.id, i]))
-  return ideas.filter((idea) => {
-    if (idea.parentId) {
-      const parent = byId.get(idea.parentId)
-      if (!parent) return false
-      return canViewIdea(viewer, parent, usersById, userGroupIds)
-    }
-    return canViewIdea(viewer, idea, usersById, userGroupIds)
-  })
+  return ideas.filter((idea) =>
+    canViewIdeaInHierarchy(viewer, idea, byId, usersById, userGroupIds),
+  )
 }

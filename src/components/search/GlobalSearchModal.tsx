@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Search, X, MessageSquare, Lightbulb, Loader2 } from 'lucide-react'
 import { searchGlobal, searchIdeasLocal } from '../../api/searchApi'
 import { ROUTES } from '../../constants/app'
 import { useIdeas } from '../../context/IdeasContext'
+import { getIdeaBreadcrumbLabel } from '../../lib/ideaUtils'
 import { isSupabaseEnabled } from '../../lib/supabaseClient'
 import { cn } from '../../lib/cn'
 import type { GlobalSearchResults } from '../../types/search'
@@ -16,7 +17,12 @@ export function GlobalSearchModal({
   onClose: () => void
 }) {
   const navigate = useNavigate()
-  const { visibleIdeas } = useIdeas()
+  const { ideas, visibleIdeas } = useIdeas()
+  const ideasById = useMemo(() => new Map(ideas.map((i) => [i.id, i])), [ideas])
+  const visibleIds = useMemo(
+    () => new Set(visibleIdeas.map((i) => i.id)),
+    [visibleIdeas],
+  )
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(false)
   const [results, setResults] = useState<GlobalSearchResults>({ ideas: [], chat: [] })
@@ -30,18 +36,24 @@ export function GlobalSearchModal({
       }
       setLoading(true)
       try {
+        let next: GlobalSearchResults
         if (isSupabaseEnabled()) {
-          setResults(await searchGlobal(trimmed))
+          next = await searchGlobal(trimmed)
+          next = {
+            ...next,
+            ideas: next.ideas.filter((r) => visibleIds.has(r.idea.id)),
+          }
         } else {
-          setResults({ ideas: searchIdeasLocal(visibleIdeas, trimmed), chat: [] })
+          next = { ideas: searchIdeasLocal(visibleIdeas, trimmed), chat: [] }
         }
+        setResults(next)
       } catch {
         setResults({ ideas: searchIdeasLocal(visibleIdeas, trimmed), chat: [] })
       } finally {
         setLoading(false)
       }
     },
-    [visibleIdeas],
+    [visibleIdeas, visibleIds],
   )
 
   useEffect(() => {
@@ -113,7 +125,10 @@ export function GlobalSearchModal({
             <section className="mb-8">
               <h3 className="section-eyebrow mb-4">בקשות/רעיונות</h3>
               <div className="lambo-stagger divide-y divide-border-light border border-border-light">
-                {results.ideas.map(({ idea, snippet }) => (
+                {results.ideas.map(({ idea, snippet }) => {
+                  const context =
+                    getIdeaBreadcrumbLabel(idea, ideasById) ?? idea.title
+                  return (
                   <button
                     key={idea.id}
                     type="button"
@@ -126,12 +141,14 @@ export function GlobalSearchModal({
                     <Lightbulb className="mt-1 h-4 w-4 shrink-0 text-primary" />
                     <div>
                       <p className="font-label-md text-on-surface">{idea.title}</p>
+                      <p className="mt-1 font-label-sm text-primary/80">{context}</p>
                       <p className="mt-1 font-body-sm text-secondary">
                         #{idea.externalId} · {snippet}
                       </p>
                     </div>
                   </button>
-                ))}
+                  )
+                })}
               </div>
             </section>
           )}

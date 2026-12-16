@@ -1,4 +1,5 @@
 import { Archive, ArrowLeft, Code, ListTodo, Rocket, Verified, Wrench } from 'lucide-react'
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useAppRoutes } from '../../context/EmbedModeContext'
@@ -7,13 +8,17 @@ import { useFlashOnChange } from '../../hooks/useFlashOnChange'
 import {
   CATEGORY_LABELS,
   formatIdeaDate,
+  getProjectProgressUnits,
   isContainerIdea,
+  isProjectIdea,
   PRIORITY_LABELS,
 } from '../../lib/ideaUtils'
 import { cn } from '../../lib/cn'
 import type { Idea, IdeaPriority } from '../../types/idea'
 import { Badge } from '../ui/Badge'
 import { ContainerBadge } from '../ui/ContainerBadge'
+import { ProjectBadge } from '../ui/ProjectBadge'
+import { ProgressBar } from '../ui/ProgressBar'
 import { ExecutionBadge } from '../ui/ExecutionBadge'
 import { InboxBadge } from '../ui/InboxBadge'
 import { IdeaSourceBadge } from '../ui/IdeaSourceBadge'
@@ -50,7 +55,7 @@ export function IdeaListCard({
   onExecutionToggle,
 }: IdeaListCardProps) {
   const routes = useAppRoutes()
-  const { getSubIdeas } = useIdeas()
+  const { getSubIdeas, ideas } = useIdeas()
   const executionFlash = useFlashOnChange(idea.sentToExecution)
   const priorityFlash = useFlashOnChange(idea.priority)
   const CategoryIcon =
@@ -59,7 +64,12 @@ export function IdeaListCard({
       : idea.category === 'technical'
         ? Wrench
         : Verified
-  const subCount = isContainerIdea(idea) ? getSubIdeas(idea.id).length : 0
+  const subIdeas = isContainerIdea(idea) || isProjectIdea(idea) ? getSubIdeas(idea.id) : []
+  const subCount = isContainerIdea(idea) ? subIdeas.length : 0
+  const ideasById = useMemo(() => new Map(ideas.map((i) => [i.id, i])), [ideas])
+  const projectStats = isProjectIdea(idea)
+    ? getProjectProgressUnits(idea.id, ideasById)
+    : null
 
   const executionToggleButton = showMasterExecutionToggle && onExecutionToggle && (
     <button
@@ -129,6 +139,13 @@ export function IdeaListCard({
               workflowStatus={completed ? 'completed' : idea.workflowStatus}
               compact
             />
+            {projectStats && (
+              <ProjectBadge
+                completed={projectStats.completed}
+                total={projectStats.total}
+                compact
+              />
+            )}
           </div>
           <p className="truncate font-label-sm text-secondary">
             {idea.authorName} · {formatIdeaDate(idea.createdAt)}
@@ -179,6 +196,13 @@ export function IdeaListCard({
         </Badge>
       )}
       {isContainerIdea(idea) && <ContainerBadge subCount={subCount} compact />}
+      {projectStats && (
+        <ProjectBadge
+          completed={projectStats.completed}
+          total={projectStats.total}
+          compact
+        />
+      )}
       {!showInboxActions && idea.sendToMaybeInbox && <InboxBadge />}
       {idea.sentToExecution && <ExecutionBadge />}
       <IdeaSourceBadge source={idea.ideaSource} />
@@ -191,7 +215,7 @@ export function IdeaListCard({
   return (
     <article
       className={cn(
-        'glass-card-hover group p-6 md:p-7',
+        'desktop-density-list-card glass-card-hover group p-6 md:p-7',
         (completed || idea.workflowStatus === 'completed') &&
           'border-success-vibrant/25 bg-success-vibrant/5',
         idea.workflowStatus === 'cancelled' && 'border-error/25 bg-error/5',
@@ -211,6 +235,14 @@ export function IdeaListCard({
           <p className="mb-6 line-clamp-2 font-body-md text-on-surface-variant">
             {idea.description}
           </p>
+          {projectStats && projectStats.total > 0 && (
+            <div className="mb-6 max-w-xs">
+              <ProgressBar
+                percent={projectStats.percent}
+                label={`${projectStats.completed}/${projectStats.total}`}
+              />
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-container-low text-[10px] font-semibold text-secondary">

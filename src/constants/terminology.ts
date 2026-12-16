@@ -24,6 +24,8 @@ export const IDEA_TERM = {
   cancelledMany: 'בוטלו',
   chat: "צ'אט בקשה/רעיון",
   container: 'בקשה/רעיון עם תת-בקשות/רעיונות',
+  project: 'פרויקט',
+
   nameColumn: 'שם הבקשה/רעיון',
   sortAria: 'מיון בקשות/רעיונות',
   noActiveMatch: 'לא נמצאו בקשות/רעיונות פעילים התואמים את החיפוש',

@@ -24,7 +24,8 @@ export const CATEGORY_BAR_COLORS: Record<string, string> = {
 export const AGE_BAR_COLORS: Record<string, string> = {
   '0-7': 'bg-teal-action',
   '8-30': 'bg-primary',
-  '31-90': 'bg-tertiary-fixed',
+  '31-60': 'bg-tertiary-fixed',
+  '61-90': 'bg-surface-container-high',
   '90+': 'bg-error',
 }
 

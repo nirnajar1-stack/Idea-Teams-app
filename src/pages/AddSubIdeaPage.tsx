@@ -2,15 +2,23 @@ import { Navigate, useParams } from 'react-router-dom'
 import { AppShell } from '../components/layout/AppShell'
 import { AddSubIdeaForm } from '../components/sections/AddSubIdeaForm'
 import { ROUTES } from '../constants/app'
-import { useIdeas } from '../context/IdeasContext'
-import { canAddSubIdea } from '../lib/permissions'
-import { isContainerIdea } from '../lib/ideaUtils'
 import { useAuth } from '../context/AuthContext'
+import { useGroups } from '../context/GroupsContext'
+import { useIdeas } from '../context/IdeasContext'
+import { usePermissions } from '../context/PermissionsContext'
+import { useUsers } from '../context/UsersContext'
+import { isContainerIdea } from '../lib/ideaUtils'
+import { canCreateSubIdeaWithRules } from '../lib/permissionMatrix'
+import { useMemo } from 'react'
 
 export function AddSubIdeaPage() {
   const { parentId } = useParams<{ parentId: string }>()
   const { user } = useAuth()
-  const { getIdeaById } = useIdeas()
+  const { myGroupIds } = useGroups()
+  const { rulesByKey } = usePermissions()
+  const { usersById } = useUsers()
+  const { ideas, getIdeaById } = useIdeas()
+  const ideasById = useMemo(() => new Map(ideas.map((i) => [i.id, i])), [ideas])
 
   const parent = parentId ? getIdeaById(parentId) : undefined
 
@@ -18,7 +26,16 @@ export function AddSubIdeaPage() {
     return <Navigate to={ROUTES.ideas} replace />
   }
 
-  if (!canAddSubIdea(user, parent)) {
+  if (
+    !canCreateSubIdeaWithRules(
+      user,
+      parent,
+      myGroupIds,
+      rulesByKey,
+      ideasById,
+      usersById,
+    )
+  ) {
     return <Navigate to={ROUTES.ideaDetail(parent.id)} replace />
   }
 

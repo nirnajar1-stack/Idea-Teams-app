@@ -6,13 +6,16 @@ import {
   AlertCircle,
   Ban,
 } from 'lucide-react'
+import { useMemo } from 'react'
 import {
   formatIdeaDateLong,
+  isContainerIdea,
+  isProjectIdea,
+  isSubIdea,
   PRIORITY_LABELS,
 } from '../../lib/ideaUtils'
-import { Link } from 'react-router-dom'
-import { useAppRoutes } from '../../context/EmbedModeContext'
-import { isContainerIdea, isSubIdea } from '../../lib/ideaUtils'
+import { useIdeas } from '../../context/IdeasContext'
+import { IdeaBreadcrumbs } from '../ui/IdeaBreadcrumbs'
 import { IDEA_TERM } from '../../constants/terminology'
 import type { Idea, IdeaPriority } from '../../types/idea'
 import { Badge } from '../ui/Badge'
@@ -27,6 +30,7 @@ import { MetaBadgeRow } from '../ui/MetaBadgeRow'
 import { TargetDateBadge } from '../ui/TargetDateBadge'
 import { IdeaChatSection } from '../chat/IdeaChatSection'
 import { SubIdeasSection } from './SubIdeasSection'
+import { ProjectDetailContent } from './ProjectDetailContent'
 import { AuditLogSection } from './AuditLogSection'
 import { AttachmentUpload } from './AttachmentUpload'
 import { GoalsTagsEditor } from './GoalsTagsEditor'
@@ -51,23 +55,39 @@ export interface IdeaDetailContentProps {
   canAddSub?: boolean
   canEdit?: boolean
   onUpdate?: (patch: Partial<Idea>) => void
+  onCloseProject?: () => void
 }
 
 export function IdeaDetailContent({
   idea,
-  parent,
+  parent: _parent,
   subIdeas = [],
   canAddSub = false,
   canEdit = false,
   onUpdate,
+  onCloseProject,
 }: IdeaDetailContentProps) {
-  const routes = useAppRoutes()
+  const { ideas } = useIdeas()
+  const ideasById = useMemo(() => new Map(ideas.map((i) => [i.id, i])), [ideas])
+
+  if (isProjectIdea(idea)) {
+    return (
+      <ProjectDetailContent
+        idea={idea}
+        tasks={subIdeas}
+        canAddSub={canAddSub}
+        canEdit={canEdit}
+        onUpdate={onUpdate}
+        onCloseProject={onCloseProject}
+      />
+    )
+  }
 
   return (
-    <div className="space-y-8 lg:col-span-8">
-      <section className="glass-card p-6 md:p-8">
+    <div className="desktop-density-stack space-y-8 lg:col-span-8">
+      <section className="desktop-density-idea-card glass-card p-6 md:p-8">
         <MetaBadgeRow
-          className="mb-6"
+          className="desktop-density-badges mb-6"
           primary={
             <>
               <Badge
@@ -101,18 +121,11 @@ export function IdeaDetailContent({
             </>
           }
         />
-        {parent && (
-          <Link
-            to={routes.ideaDetail(parent.id)}
-            className="mb-3 inline-flex font-label-md text-primary hover:underline"
-          >
-            ← חלק ממארז: {parent.title}
-          </Link>
-        )}
-        <h1 className="mb-4 font-display text-headline-lg-mobile text-on-surface md:text-headline-lg">
+        <IdeaBreadcrumbs idea={idea} ideasById={ideasById} />
+        <h1 className="desktop-density-title mb-4 font-display text-headline-lg-mobile text-on-surface md:text-headline-lg">
           {idea.title}
         </h1>
-        <p className="mb-8 font-body-lg leading-relaxed text-on-surface-variant">
+        <p className="desktop-density-desc mb-8 font-body-lg leading-relaxed text-on-surface-variant">
           {idea.description}
         </p>
         {idea.workflowStatus === 'cancelled' && idea.cancelReason && (
@@ -124,7 +137,7 @@ export function IdeaDetailContent({
             </div>
           </div>
         )}
-        <div className="grid grid-cols-1 gap-6 border border-border-light bg-surface-subtle p-6 md:grid-cols-2">
+        <div className="desktop-density-meta grid grid-cols-1 gap-6 border border-border-light bg-surface-subtle p-6 md:grid-cols-2">
           <div>
             <h3 className="mb-2 font-label-md uppercase tracking-wider text-secondary">
               יוצר הבקשה/רעיון

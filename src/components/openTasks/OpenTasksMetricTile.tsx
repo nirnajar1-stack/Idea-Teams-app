@@ -4,10 +4,13 @@ import { cn } from '../../lib/cn'
 export interface OpenTasksMetricTileProps {
   label: string
   value: number
-  hint: string
+  hint?: string
   icon: LucideIcon
   tone?: 'neutral' | 'warning' | 'attention' | 'insight'
   className?: string
+  compact?: boolean
+  selected?: boolean
+  onClick?: () => void
 }
 
 const toneStyles = {
@@ -41,25 +44,30 @@ export function OpenTasksMetricTile({
   tone = 'neutral',
   className,
   compact = false,
-}: OpenTasksMetricTileProps & { compact?: boolean }) {
+  selected = false,
+  onClick,
+}: OpenTasksMetricTileProps) {
   const styles = toneStyles[tone]
+  const sharedClass = cn(
+    'flex h-full w-full flex-col justify-between rounded-[1.35rem] border text-right transition-all duration-300',
+    'desktop-density-kpi',
+    compact ? 'p-3.5 md:p-4' : 'rounded-[1.5rem] p-4 md:p-5',
+    styles.shell,
+    selected && 'ring-2 ring-primary/40',
+    onClick && 'cursor-pointer hover:border-primary/20',
+    className,
+  )
 
-  return (
-    <article
-      className={cn(
-        'flex h-full flex-col justify-between rounded-[1.35rem] border transition-all duration-300',
-        compact ? 'p-3.5 md:p-4' : 'rounded-[1.5rem] p-5 md:p-6',
-        styles.shell,
-        className,
-      )}
-    >
+  const body = (
+    <>
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="font-label-sm text-secondary">{label}</p>
           <p
             className={cn(
               'mt-1.5 font-sans font-bold leading-none tracking-tight',
-              compact ? 'text-[1.75rem]' : 'mt-2 text-[2.5rem]',
+              'desktop-density-kpi-value',
+              compact ? 'text-[1.75rem]' : 'mt-2 text-[2rem] md:text-[2.25rem]',
               styles.value,
             )}
           >
@@ -73,17 +81,34 @@ export function OpenTasksMetricTile({
             styles.icon,
           )}
         >
-          <Icon className={compact ? 'h-4 w-4' : 'h-5 w-5'} />
+          <Icon className={compact ? 'h-4 w-4' : 'h-5 w-5'} aria-hidden />
         </div>
       </div>
-      <p
-        className={cn(
-          'border-t border-border-light/70 text-body-sm leading-relaxed text-secondary',
-          compact ? 'mt-3 pt-2.5' : 'mt-5 pt-4',
-        )}
-      >
-        {hint}
-      </p>
-    </article>
+      {hint && (
+        <p
+          className={cn(
+            'border-t border-border-light/70 text-body-sm leading-relaxed text-secondary',
+            compact ? 'mt-3 pt-2.5' : 'mt-4 pt-3',
+          )}
+        >
+          {hint}
+        </p>
+      )}
+    </>
   )
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        aria-pressed={selected}
+        className={sharedClass}
+      >
+        {body}
+      </button>
+    )
+  }
+
+  return <article className={sharedClass}>{body}</article>
 }

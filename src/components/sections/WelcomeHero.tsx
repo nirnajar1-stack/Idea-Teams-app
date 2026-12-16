@@ -12,7 +12,7 @@ export function WelcomeHero() {
   const { stats } = useIdeas()
 
   return (
-    <header className="mb-5 animate-fade-up md:mb-6">
+    <header className="desktop-density-welcome mb-5 animate-fade-up md:mb-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div className="min-w-0 text-right">
           <p className="section-eyebrow mb-0.5">שלום · {APP_NAME_FULL}</p>

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { getIdeaOpenedAt, sortIdeas } from './ideaUtils'
+import {
+  getIdeaOpenedAt,
+  isContainerIdea,
+  isProjectIdea,
+  isTaskParentIdea,
+  projectTaskStats,
+  sortIdeas,
+} from './ideaUtils'
 import type { Idea } from '../types/idea'
 
 function mockIdea(overrides: Partial<Idea>): Idea {
@@ -63,5 +70,35 @@ describe('getIdeaOpenedAt', () => {
     const ts = Date.now()
     const id = `if-${ts.toString(36)}`
     expect(getIdeaOpenedAt(mockIdea({ id, createdAt: '2020-01-01' }))).toBe(ts)
+  })
+})
+
+describe('project helpers', () => {
+  it('distinguishes project from container', () => {
+    const project = mockIdea({ ideaKind: 'project' })
+    const container = mockIdea({ ideaKind: 'container' })
+    expect(isProjectIdea(project)).toBe(true)
+    expect(isContainerIdea(project)).toBe(false)
+    expect(isTaskParentIdea(project)).toBe(true)
+    expect(isTaskParentIdea(container)).toBe(true)
+    expect(isProjectIdea(container)).toBe(false)
+  })
+
+  it('computes task stats without auto-closing semantics', () => {
+    const tasks = [
+      mockIdea({ id: '1', workflowStatus: 'completed' }),
+      mockIdea({ id: '2', workflowStatus: 'completed' }),
+      mockIdea({ id: '3', workflowStatus: 'pending' }),
+    ]
+    const stats = projectTaskStats(tasks)
+    expect(stats).toMatchObject({
+      total: 3,
+      completed: 2,
+      pending: 1,
+      inProgress: 0,
+      percent: 67,
+      allCompleted: false,
+    })
+    expect(projectTaskStats(tasks.slice(0, 2)).allCompleted).toBe(true)
   })
 })

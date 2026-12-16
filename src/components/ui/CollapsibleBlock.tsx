@@ -1,11 +1,16 @@
 import { ChevronDown } from 'lucide-react'
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { cn } from '../../lib/cn'
 
 export interface CollapsibleBlockProps {
   title: string
   /** ברירת מחדל פתוח בדסקטופ, סגור במובייל */
   defaultOpenDesktop?: boolean
+  /**
+   * ערך פתיחה התחלתי / אחרי טעינה ראשונית.
+   * מתעדכן רק עד שהמשתמש פתח/סגר ידנית — לא נדרס ב־refresh.
+   */
+  initialOpen?: boolean
   children: ReactNode
   className?: string
 }
@@ -13,14 +18,22 @@ export interface CollapsibleBlockProps {
 export function CollapsibleBlock({
   title,
   defaultOpenDesktop = true,
+  initialOpen,
   children,
   className,
 }: CollapsibleBlockProps) {
   const panelId = useId()
+  const userTouchedRef = useRef(false)
   const [open, setOpen] = useState(() => {
+    if (initialOpen !== undefined) return initialOpen
     if (typeof window === 'undefined') return defaultOpenDesktop
     return window.matchMedia('(min-width: 1024px)').matches ? defaultOpenDesktop : false
   })
+
+  useEffect(() => {
+    if (userTouchedRef.current || initialOpen === undefined) return
+    setOpen(initialOpen)
+  }, [initialOpen])
 
   return (
     <section className={cn('glass-card overflow-hidden', className)}>
@@ -29,7 +42,10 @@ export function CollapsibleBlock({
         className="flex min-h-12 w-full items-center justify-between gap-3 px-6 py-4 text-right transition-colors hover:bg-surface-container-low/50"
         aria-expanded={open}
         aria-controls={panelId}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          userTouchedRef.current = true
+          setOpen((v) => !v)
+        }}
       >
         <h2 className="font-display text-headline-md text-on-surface">{title}</h2>
         <ChevronDown

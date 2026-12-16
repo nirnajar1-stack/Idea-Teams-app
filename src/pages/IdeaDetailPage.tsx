@@ -12,9 +12,19 @@ import { IdeaDetailSidebar } from '../components/sections/IdeaDetailSidebar'
 import { useAuth } from '../context/AuthContext'
 import { useIdeas } from '../context/IdeasContext'
 import { useAppRoutes, useEmbedMode } from '../context/EmbedModeContext'
-import { canAddSubIdea } from '../lib/permissions'
-import { isContainerIdea, isSubIdea } from '../lib/ideaUtils'
+import { useGroups } from '../context/GroupsContext'
+import { usePermissions } from '../context/PermissionsContext'
+import { useUsers } from '../context/UsersContext'
+import { canCreateSubIdeaWithRules } from '../lib/permissionMatrix'
+import {
+  countIdeaDescendants,
+  isContainerIdea,
+  isProjectIdea,
+  isSubIdea,
+  isTaskParentIdea,
+} from '../lib/ideaUtils'
 import { IDEA_TERM } from '../constants/terminology'
+import { useMemo } from 'react'
 
 export function IdeaDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -24,7 +34,11 @@ export function IdeaDetailPage() {
   const { isEmbed } = useEmbedMode()
   const { markIdeaRead } = useChatNotifications()
   const { user } = useAuth()
+  const { myGroupIds } = useGroups()
+  const { rulesByKey } = usePermissions()
+  const { usersById } = useUsers()
   const {
+    ideas,
     getIdeaById,
     getSubIdeas,
     markCompleted,
@@ -39,12 +53,14 @@ export function IdeaDetailPage() {
   const [cancelOpen, setCancelOpen] = useState(false)
   const [permissionOpen, setPermissionOpen] = useState(false)
 
+  const ideasById = useMemo(() => new Map(ideas.map((i) => [i.id, i])), [ideas])
   const idea = id ? getIdeaById(id) : undefined
   const shareUrl = idea
     ? `${window.location.origin}${routes.ideaDetail(idea.id)}`
     : undefined
   const editable = idea ? canEdit(idea) : false
   const completable = idea ? canComplete(idea) : false
+  const descendantCount = idea ? countIdeaDescendants(idea.id, ideasById) : 0
 
   const handleComplete = () => {
     if (!idea || !completable) return
@@ -90,8 +106,16 @@ export function IdeaDetailPage() {
 
   const parent =
     isSubIdea(idea) && idea.parentId ? getIdeaById(idea.parentId) : undefined
-  const subIdeas = isContainerIdea(idea) ? getSubIdeas(idea.id) : []
-  const canAddSub = canAddSubIdea(user, idea)
+  const subIdeas = isTaskParentIdea(idea) ? getSubIdeas(idea.id) : []
+  const canAddSub = canCreateSubIdeaWithRules(
+    user,
+    idea,
+    myGroupIds,
+    rulesByKey,
+    ideasById,
+    usersById,
+  )
+  const isProject = isProjectIdea(idea)
 
   const handleUpdate = async (patch: Parameters<typeof updateIdea>[1]) => {
     const result = await updateIdea(idea.id, patch)
@@ -146,6 +170,9 @@ export function IdeaDetailPage() {
             canAddSub={canAddSub}
             canEdit={editable}
             onUpdate={(patch) => void handleUpdate(patch)}
+            onCloseProject={
+              isProject && completable ? handleComplete : undefined
+            }
           />
           <IdeaDetailSidebar
             idea={idea}
@@ -157,6 +184,14 @@ export function IdeaDetailPage() {
             onCancelRequest={() => setCancelOpen(true)}
             onDelete={handleDelete}
             onUpdate={(patch) => void handleUpdate(patch)}
+            onConvertToProject={
+              editable &&
+              !isProjectIdea(idea) &&
+              !isContainerIdea(idea) &&
+              !idea.parentId
+                ? () => void handleUpdate({ ideaKind: 'project' })
+                : undefined
+            }
           />
         </div>
       </AppShell>
@@ -183,7 +218,11 @@ export function IdeaDetailPage() {
       <ConfirmModal
         open={deleteOpen}
         title="מחיקת בקשה/רעיון"
-        message="האם למחוק את הבקשה/רעיון? פעולה זו אינה ניתנת לביטול."
+        message={
+          descendantCount > 0
+            ? `מחיקת הפריט תמחק גם ${descendantCount} תתי פריטים. פעולה זו אינה ניתנת לביטול.`
+            : 'האם למחוק את הבקשה/רעיון? פעולה זו אינה ניתנת לביטול.'
+        }
         confirmLabel="מחק"
         variant="danger"
         onConfirm={confirmDelete}

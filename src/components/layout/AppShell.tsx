@@ -9,7 +9,7 @@ import { cn } from '../../lib/cn'
 
 export interface AppShellProps extends Omit<NavbarProps, 'connectedAs'> {
   children: ReactNode
-  maxWidth?: 'default' | 'narrow' | 'full'
+  maxWidth?: 'default' | 'narrow' | 'full' | 'wide'
   connectedAs?: string
   shareUrl?: string
 }
@@ -28,6 +28,7 @@ export function AppShell({
     default: 'max-w-container-max',
     narrow: 'max-w-[800px]',
     full: 'max-w-container-max',
+    wide: isEmbed ? 'max-w-container-max' : 'max-w-container-max desktop-container-wide',
   }[maxWidth]
 
   const showMobilePageNav =
@@ -54,11 +55,11 @@ export function AppShell({
   }
 
   return (
-    <div className="relative min-h-screen bg-background pb-mobile-nav md:pb-0">
+    <div className="desktop-density relative min-h-screen bg-background pb-mobile-nav md:pb-0">
       <Navbar connectedAs={connectedAs ?? user?.name} shareUrl={shareUrl} {...navbarProps} />
       <main
         className={cn(
-          'relative mx-auto px-4 pb-10 md:px-margin-desktop md:pb-12 md:pt-24',
+          'desktop-density-main relative mx-auto px-4 pb-10 md:px-margin-desktop md:pb-12 md:pt-24',
           showMobilePageNav ? 'pt-[7.5rem]' : 'pt-16',
           maxWidthClass,
         )}

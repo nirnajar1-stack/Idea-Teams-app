@@ -172,12 +172,13 @@ export function IdeasListPage() {
   return (
     <AppShell
       variant="ideas"
+      maxWidth="wide"
       searchValue={search}
       onSearchChange={setSearch}
     >
-      <div className="mb-5 flex flex-col justify-between gap-3 md:mb-6 md:flex-row md:items-end md:gap-6">
+      <div className="desktop-density-page-head mb-5 flex flex-col justify-between gap-3 md:mb-6 md:flex-row md:items-end md:gap-6">
         <div>
-          <h2 className="font-display text-headline-lg text-on-surface">
+          <h2 className="desktop-density-title font-display text-headline-lg text-on-surface">
             {IDEA_TERM.listTitle}
           </h2>
           <p className="mt-1 text-body-sm text-secondary">{IDEA_TERM.listSubtitle}</p>

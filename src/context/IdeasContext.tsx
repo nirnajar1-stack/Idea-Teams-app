@@ -29,20 +29,25 @@ import {
 } from '../lib/userFriendlyErrors'
 import {
   categoryDepartment,
+  canHaveChildren,
+  collectIdeaDescendantIds,
   computeStats,
   filterIdeas,
   generateExternalId,
   generateIdeaId,
   containerProgress,
+  getProjectProgressUnits,
   isActiveIdea,
-  isContainerIdea,
+  isProjectIdea,
   isRootIdea,
+  isTaskParentIdea,
   normalizeIdea,
   sortIdeas,
   todayDateKey,
+  WORKFLOW_LABELS,
 } from '../lib/ideaUtils'
 import {
-  canViewIdea,
+  canViewIdeaInHierarchy,
   filterVisibleIdeas,
 } from '../lib/permissions'
 import {
@@ -96,14 +101,46 @@ interface IdeasContextValue {
 
 const IdeasContext = createContext<IdeasContextValue | null>(null)
 
-function syncContainerProgress(all: Idea[], containerId: string): Idea[] {
-  const subs = all.filter((i) => i.parentId === containerId)
-  const prog = containerProgress(subs)
-  return all.map((i) =>
-    i.id === containerId
-      ? { ...i, progress: prog.percent, progressStep: prog.stepLabel }
-      : i,
-  )
+function syncTaskParentProgress(all: Idea[], parentId: string): Idea[] {
+  const byId = new Map(all.map((i) => [i.id, i]))
+  const parent = byId.get(parentId)
+  if (!parent) return all
+
+  // Walk up so Sub Task changes refresh Task and Project progress.
+  let cursor: string | undefined = parentId
+  let next = all
+  const seen = new Set<string>()
+  while (cursor && !seen.has(cursor)) {
+    seen.add(cursor)
+    const node = next.find((i) => i.id === cursor)
+    if (!node) break
+    const map = new Map(next.map((i) => [i.id, i]))
+    if (isProjectIdea(node)) {
+      const stats = getProjectProgressUnits(node.id, map)
+      next = next.map((i) =>
+        i.id === node.id
+          ? {
+              ...i,
+              progress: stats.percent,
+              progressStep:
+                stats.total === 0
+                  ? 'אין משימות עדיין'
+                  : `${stats.completed} מתוך ${stats.total} הושלמו`,
+            }
+          : i,
+      )
+    } else if (isTaskParentIdea(node)) {
+      const subs = next.filter((i) => i.parentId === node.id)
+      const prog = containerProgress(subs)
+      next = next.map((i) =>
+        i.id === node.id
+          ? { ...i, progress: prog.percent, progressStep: prog.stepLabel }
+          : i,
+      )
+    }
+    cursor = node.parentId
+  }
+  return next
 }
 
 /** קורא localStorage בלבד — בלי להחזיר seed אם ריק */
@@ -278,13 +315,24 @@ export function IdeasProvider({ children }: { children: ReactNode }) {
     [user, myGroupIds, rulesByKey, usersById],
   )
 
+  const ideasById = useMemo(
+    () => new Map(ideas.map((i) => [i.id, i])),
+    [ideas],
+  )
+
   const getIdeaById = useCallback(
     (id: string) => {
-      const idea = ideas.find((i) => i.id === id)
-      if (!idea || !user || !canViewIdea(user, idea, usersById, myGroupIds)) return undefined
+      const idea = ideasById.get(id)
+      if (
+        !idea ||
+        !user ||
+        !canViewIdeaInHierarchy(user, idea, ideasById, usersById, myGroupIds)
+      ) {
+        return undefined
+      }
       return idea
     },
-    [ideas, user, usersById, myGroupIds],
+    [ideasById, user, usersById, myGroupIds],
   )
 
   const getFilteredIdeas = useCallback(
@@ -324,6 +372,16 @@ export function IdeasProvider({ children }: { children: ReactNode }) {
       const author = authorFieldsFromUser(user)
       const ideaKind = input.parentId ? 'standard' : input.ideaKind ?? 'standard'
       const isContainer = ideaKind === 'container'
+      const workflowStatus = input.workflowStatus ?? 'pending'
+      const assigneeUserIds = input.assigneeUserIds ?? []
+
+      if (input.parentId) {
+        const byId = new Map(ideas.map((i) => [i.id, i]))
+        const parent = byId.get(input.parentId)
+        if (!parent || !canHaveChildren(parent, byId)) {
+          throw new Error('invalid parent hierarchy')
+        }
+      }
 
       const newIdea: Idea = {
         id: generateIdeaId(),
@@ -334,7 +392,7 @@ export function IdeasProvider({ children }: { children: ReactNode }) {
         department: categoryDepartment(input.category),
         ideaSource: input.ideaSource,
         priority: input.priority,
-        workflowStatus: 'pending',
+        workflowStatus,
         createdAt: new Date().toISOString().slice(0, 10),
         targetStartDate: input.targetStartDate,
         sendToMaybeInbox: isContainer ? false : input.sendToMaybeInbox,
@@ -348,9 +406,14 @@ export function IdeasProvider({ children }: { children: ReactNode }) {
             : [],
         goals: [],
         attachments: [],
-        progress: 0,
-        progressStep: isContainer ? 'ממתין לתת-בקשות/רעיונות' : 'שלב 1 מתוך 5',
+        progress: workflowStatus === 'completed' ? 100 : 0,
+        progressStep: isContainer
+          ? 'ממתין לתת-בקשות/רעיונות'
+          : WORKFLOW_LABELS[workflowStatus] ?? 'שלב 1 מתוך 5',
         visibility: resolveVisibilityOnCreate(user, input.visibility),
+        assigneeUserIds,
+        assigneeUserId: assigneeUserIds[0],
+        assigneeGroupIds: [],
       }
 
       if (usingCloud) await insertIdeaToDb(newIdea, user.id)
@@ -366,27 +429,34 @@ export function IdeasProvider({ children }: { children: ReactNode }) {
 
       const next = applyLocalIdeas((prev) => {
         let list = [newIdea, ...prev]
-        if (input.parentId) list = syncContainerProgress(list, input.parentId)
+        if (input.parentId) list = syncTaskParentProgress(list, input.parentId)
         return list
       })
 
       if (usingCloud && input.parentId) {
-        const parent = next.find((i) => i.id === input.parentId)
-        if (parent && isContainerIdea(parent)) {
-          await updateIdeaInDb(
-            parent.id,
-            {
-              progress: parent.progress,
-              progressStep: parent.progressStep,
-            },
-            user.id,
-          )
+        let cursor: string | undefined = input.parentId
+        const seen = new Set<string>()
+        while (cursor && !seen.has(cursor)) {
+          seen.add(cursor)
+          const node = next.find((i) => i.id === cursor)
+          if (!node) break
+          if (isTaskParentIdea(node)) {
+            await updateIdeaInDb(
+              node.id,
+              {
+                progress: node.progress,
+                progressStep: node.progressStep,
+              },
+              user.id,
+            )
+          }
+          cursor = node.parentId
         }
       }
 
       return newIdea
     },
-    [applyLocalIdeas, user, usingCloud],
+    [applyLocalIdeas, user, usingCloud, ideas],
   )
 
   const updateIdea = useCallback(
@@ -444,11 +514,11 @@ export function IdeasProvider({ children }: { children: ReactNode }) {
         let next = prev.map((i) => (i.id === id ? { ...i, ...patch } : i))
         const changed = next.find((i) => i.id === id)
         if (changed?.parentId) {
-          next = syncContainerProgress(next, changed.parentId)
+          next = syncTaskParentProgress(next, changed.parentId)
           const parent = next.find((i) => i.id === changed.parentId)
           if (parent) toSync.push(parent)
-        } else if (changed && isContainerIdea(changed)) {
-          next = syncContainerProgress(next, id)
+        } else if (changed && isTaskParentIdea(changed)) {
+          next = syncTaskParentProgress(next, id)
           const parent = next.find((i) => i.id === id)
           if (parent) toSync.push(parent)
         }
@@ -487,10 +557,8 @@ export function IdeasProvider({ children }: { children: ReactNode }) {
       }
 
       applyLocalIdeas((prev) => {
-        const toRemove = new Set<string>([id])
-        if (isContainerIdea(idea)) {
-          prev.filter((i) => i.parentId === id).forEach((s) => toRemove.add(s.id))
-        }
+        const toRemove = collectIdeaDescendantIds(id, prev)
+        toRemove.add(id)
         return prev.filter((i) => !toRemove.has(i.id))
       })
 

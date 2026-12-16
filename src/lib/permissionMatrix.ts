@@ -7,6 +7,7 @@ import type {
 import { defaultRule } from '../types/permission'
 import type { AppUser, StoredUser } from '../types/user'
 import {
+  canAddSubIdea as canAddSubIdeaBase,
   canDeleteIdea as canDeleteIdeaBase,
   canEditIdea as canEditIdeaBase,
   canManageLabels as canManageLabelsBase,
@@ -17,6 +18,7 @@ import {
   isMaster,
   isManagerOrMaster,
 } from './permissions'
+import type { IdeasById } from './ideaUtils'
 
 export interface PermissionEvalContext {
   user: AppUser | null
@@ -145,12 +147,14 @@ export function canCreateSubIdeaWithRules(
   parent: Idea,
   myGroupIds: string[] = [],
   rules?: Map<PermissionKey, PermissionRule>,
+  ideasById?: IdeasById,
+  usersById: Map<string, StoredUser> = new Map(),
 ): boolean {
-  if (!user || parent.ideaKind !== 'container') return false
+  if (!user) return false
   return withActionGate(
     { user, myGroupIds, rules: rules ?? new Map() },
     'action.create_sub_idea',
-    canEditIdeaBase(user, parent, myGroupIds),
+    canAddSubIdeaBase(user, parent, ideasById, usersById, myGroupIds),
   )
 }
 

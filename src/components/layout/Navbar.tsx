@@ -87,7 +87,7 @@ export function Navbar({
       )}
     >
       <div className="nav-glass__scanline" aria-hidden />
-      <div className="relative z-10 flex h-14 items-center justify-between px-margin-mobile md:h-16 md:px-margin-desktop">
+      <div className="desktop-density-navbar relative z-10 flex h-14 items-center justify-between px-margin-mobile md:h-16 md:px-margin-desktop">
         <div className="flex min-w-0 items-center gap-3">
           {variant === 'back' && (
             <button

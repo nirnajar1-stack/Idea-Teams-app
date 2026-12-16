@@ -43,8 +43,8 @@ export interface IdeasViewPrefs {
   sort: IdeaSortOption
 }
 
-/** standard — רעיון רגיל; container — רעיון שמכיל תת-רעיונות (יצירה למנהל בלבד) */
-export type IdeaKind = 'standard' | 'container'
+/** standard — בקשה/משימה; container — מארז קיים; project — פרויקט עם משימות */
+export type IdeaKind = 'standard' | 'container' | 'project'
 
 /** team — כולם | managers_only — מנהלים+מאסטר | master_private — מאסטר יוצר בלבד */
 export type IdeaVisibility = 'team' | 'managers_only' | 'master_private'
@@ -119,6 +119,9 @@ export interface IdeaFormInput {
   visibility?: IdeaVisibility
   /** מזהי לייבלים מהקטalog */
   labelIds?: string[]
+  /** אופציונלי — יצירת משימת פרויקט inline */
+  assigneeUserIds?: string[]
+  workflowStatus?: IdeaWorkflowStatus
 }
 
 export interface IdeaFilters {

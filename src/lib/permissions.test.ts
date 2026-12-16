@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { canDeleteIdea, canEditIdea, canManageUsers, canViewIdea, filterVisibleIdeas } from './permissions'
+import {
+  canAddSubIdea,
+  canDeleteIdea,
+  canEditIdea,
+  canManageUsers,
+  canViewIdea,
+  filterVisibleIdeas,
+} from './permissions'
+import { isRootIdea } from './ideaUtils'
 import type { Idea } from '../types/idea'
 import type { AppUser, StoredUser } from '../types/user'
 
@@ -158,6 +166,34 @@ describe('permissions', () => {
     expect(canEditIdea(member, assigned)).toBe(true)
   })
 
+  it('canAddSubIdea allows project and container but not bare standard', () => {
+    expect(canAddSubIdea(manager, { ...baseIdea, ideaKind: 'project' })).toBe(true)
+    expect(canAddSubIdea(manager, { ...baseIdea, ideaKind: 'container' })).toBe(true)
+    expect(canAddSubIdea(manager, { ...baseIdea, ideaKind: 'standard' })).toBe(false)
+  })
+
+  it('canAddSubIdea allows task under project when hierarchy map provided', () => {
+    const project: Idea = {
+      ...baseIdea,
+      id: 'p1',
+      ideaKind: 'project',
+      createdByUserId: 'nir',
+    }
+    const task: Idea = { ...baseIdea, id: 't1', parentId: 'p1', createdByUserId: 'nir' }
+    const byId = new Map<string, Idea>([
+      ['p1', project],
+      ['t1', task],
+    ])
+    expect(canAddSubIdea(manager, task, byId, usersById)).toBe(true)
+    const sub: Idea = { ...baseIdea, id: 's1', parentId: 't1', createdByUserId: 'nir' }
+    byId.set('s1', sub)
+    expect(canAddSubIdea(manager, sub, byId, usersById)).toBe(false)
+  })
+
+  it('project child tasks are not root ideas', () => {
+    expect(isRootIdea({ ...baseIdea, parentId: 'project-1' })).toBe(false)
+  })
+
   it('members see team ideas in filter', () => {
     const ideas = [
       baseIdea,
@@ -171,5 +207,29 @@ describe('permissions', () => {
     const visible = filterVisibleIdeas(ideas, member, usersById)
     expect(visible).toHaveLength(1)
     expect(visible[0].id).toBe('i1')
+  })
+
+  it('hides children when project root is not visible', () => {
+    const project = {
+      ...baseIdea,
+      id: 'p1',
+      ideaKind: 'project' as const,
+      visibility: 'managers_only' as const,
+      createdByUserId: 'nir',
+    }
+    const task = {
+      ...baseIdea,
+      id: 't1',
+      parentId: 'p1',
+      visibility: 'team' as const,
+      createdByUserId: 'nir',
+    }
+    const visible = filterVisibleIdeas([project, task], member, usersById)
+    expect(visible.map((i) => i.id)).toEqual([])
+  })
+
+  it('hides ideas with missing parent (fail closed)', () => {
+    const orphan = { ...baseIdea, id: 'o1', parentId: 'gone' }
+    expect(filterVisibleIdeas([orphan], manager, usersById)).toHaveLength(0)
   })
 })

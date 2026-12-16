@@ -47,8 +47,8 @@ export function TodayFocusSection() {
   const dueTodayTotal = dueToday.length
 
   return (
-    <section className="mb-5 md:mb-6" aria-label="לטיפול היום">
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+    <section className="desktop-density-today mb-5 md:mb-6" aria-label="לטיפול היום">
+      <div className="desktop-density-today-head mb-3 flex flex-wrap items-end justify-between gap-2">
         <div className="text-right">
           <h2 className="font-display text-headline-md text-on-surface">לטיפול היום</h2>
           <p className="mt-0.5 text-body-sm text-secondary">
@@ -83,7 +83,7 @@ export function TodayFocusSection() {
           </Link>
         </div>
       ) : (
-        <ul className="space-y-2">
+        <ul className="desktop-density-today-list space-y-2">
           {focusItems.map((idea) => {
             const overdueItem = isActivelyOverdue(idea)
             const days = getDaysUntilTarget(idea.targetStartDate)
@@ -92,7 +92,7 @@ export function TodayFocusSection() {
                 <Link
                   to={ROUTES.ideaDetail(idea.id)}
                   className={cn(
-                    'glass-card-hover flex items-center gap-3 p-3.5',
+                    'desktop-density-today-card glass-card-hover flex items-center gap-3 p-3.5',
                     overdueItem && 'border border-error/20',
                   )}
                 >

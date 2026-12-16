@@ -24,7 +24,7 @@ export function NavTabs({
     manageItems.some((item) => item.match(pathname))
 
   return (
-    <div className="flex min-w-0 items-center gap-1">
+    <div className="desktop-density-nav flex min-w-0 items-center gap-1">
       <nav
         className={cn(
           'flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain scroll-smooth pb-0.5',
